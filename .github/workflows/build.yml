@@ -1,4 +1,4 @@
-# US_BUILDER_WF_V9
+# US_BUILDER_WF_V14
 name: US Cloud Android Builder
 on:
   workflow_dispatch:
@@ -10,10 +10,6 @@ on:
       extra_links: { required: false, default: '' }
       build_format: { required: false, default: 'apk' }
       key_bundle_b64: { required: false, default: '' }
-      keystore_b64: { required: false, default: '' }
-      keystore_pass: { required: false, default: '' }
-      key_alias: { required: false, default: '' }
-      key_pass: { required: false, default: '' }
 permissions:
   contents: write
   actions: read
@@ -29,7 +25,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Prepare Project & Signing
+      - name: Pre-Build Code Scan & Project Setup
         env:
           US_APP_NAME: ${{ github.event.inputs.app_name }}
           US_PACKAGE_NAME: ${{ github.event.inputs.package_name }}
@@ -38,16 +34,14 @@ jobs:
           US_EXTRA_LINK: ${{ github.event.inputs.extra_links }}
           US_BUILD_FORMAT: ${{ github.event.inputs.build_format }}
           US_KEY_BUNDLE_B64: ${{ github.event.inputs.key_bundle_b64 }}
-          US_KEYSTORE_B64: ${{ github.event.inputs.keystore_b64 }}
-          US_KEYSTORE_PASS: ${{ github.event.inputs.keystore_pass }}
-          US_KEY_ALIAS: ${{ github.event.inputs.key_alias }}
-          US_KEY_PASS: ${{ github.event.inputs.key_pass }}
         run: |
           set -e
-          mkdir -p output_artifacts
+          mkdir -p output_artifacts signkey_artifact
           python3 - << 'PYEOF'
-          import os, re, json, base64, shutil, glob, zipfile, hashlib, secrets, subprocess, urllib.request
+          import os, re, sys, json, base64, shutil, glob, zipfile, hashlib, secrets, subprocess, urllib.request, urllib.parse
+          import xml.etree.ElementTree as ET
           os.makedirs('output_artifacts', exist_ok=True)
+          os.makedirs('signkey_artifact', exist_ok=True)
           app_name = os.environ.get('US_APP_NAME', '').strip()
           pkg_name = os.environ.get('US_PACKAGE_NAME', '').strip()
           ver_name = os.environ.get('US_VERSION_NAME', '').strip() or '1.0'
@@ -59,18 +53,56 @@ jobs:
               nums = [int(x) for x in re.findall(r'\d+', ver_name)[:3]]
               while len(nums) < 3: nums.append(0)
               ver_code = str(max(1, nums[0]*10000 + nums[1]*100 + nums[2]))
+          def strip_comments_and_strings(code):
+              return re.sub(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|//[^\n]*|/\*.*?\*/', lambda m: '\n' * m.group(0).count('\n'), code, flags=re.S)
+          def scan_code_files():
+              errs = []
+              scanned = 0
+              skip_d = {'.git', '.github', 'build', '.gradle', 'output_artifacts', 'signkey_artifact'}
+              for r, ds, fls in os.walk('.'):
+                  ds[:] = [d for d in ds if d not in skip_d]
+                  for fn in fls:
+                      fp = os.path.join(r, fn)
+                      low = fn.lower()
+                      if low.endswith('.xml'):
+                          scanned += 1
+                          try:
+                              ET.fromstring(open(fp, 'r', encoding='utf-8', errors='ignore').read())
+                          except Exception as xe:
+                              errs.append(f'XML Error in {fp}: {xe}')
+                      elif low.endswith(('.java', '.kt', '.c', '.cpp', '.cc', '.cxx')):
+                          scanned += 1
+                          raw_c = open(fp, 'r', encoding='utf-8', errors='ignore').read()
+                          cleaned = strip_comments_and_strings(raw_c)
+                          stack = []
+                          pairs = {'{': '}', '(': ')', '[': ']'}
+                          closers = {'}': '{', ')': '(', ']': '['}
+                          for ln_no, line in enumerate(cleaned.splitlines(), 1):
+                              for ch in line:
+                                  if ch in pairs:
+                                      stack.append((ch, ln_no))
+                                  elif ch in closers:
+                                      if not stack or stack[-1][0] != closers[ch]:
+                                          errs.append(f'Syntax Error in {fp} line {ln_no}: unexpected "{ch}"')
+                                          break
+                                      stack.pop()
+                              if errs and errs[-1].startswith(f'Syntax Error in {fp}'):
+                                  break
+                          if stack and not (errs and errs[-1].startswith(f'Syntax Error in {fp}')):
+                              op, op_ln = stack[-1]
+                              errs.append(f'Syntax Error in {fp} line {op_ln}: unclosed "{op}"')
+              print(f'[US Code Scanner] Checked {scanned} source/XML file(s), found {len(errs)} error(s).')
+              if errs:
+                  for e in errs[:15]:
+                      print('  ERROR:', e)
+                  sys.exit(1)
+          scan_code_files()
           ks = 'release.jks'
           bb = os.environ.get('US_KEY_BUNDLE_B64', '').strip()
-          jb = os.environ.get('US_KEYSTORE_B64', '').strip()
           if bb:
               b = json.loads(base64.b64decode(bb).decode('utf-8'))
               open(ks, 'wb').write(base64.b64decode(b['keystore_b64']))
-              sp, ka, kp = b['store_pass'], b['key_alias'], b['key_pass']
-          elif jb:
-              open(ks, 'wb').write(base64.b64decode(jb))
-              sp = os.environ.get('US_KEYSTORE_PASS', '')
-              ka = os.environ.get('US_KEY_ALIAS', '')
-              kp = os.environ.get('US_KEY_PASS', sp)
+              sp, ka, kp = b['store_pass'], b['key_alias'], b.get('key_pass') or b['store_pass']
           else:
               sp = 'US_' + secrets.token_hex(8)
               ka = 'us_key'
@@ -79,7 +111,8 @@ jobs:
           subprocess.check_call(['keytool','-exportcert','-keystore',ks,'-storepass',sp,'-alias',ka,'-file','cert.der'])
           cert_sha256 = hashlib.sha256(open('cert.der','rb').read()).hexdigest().upper()
           open('signing_meta.json', 'w').write(json.dumps({'sp':sp,'ka':ka,'kp':kp,'sha256':cert_sha256}))
-          open(f'output_artifacts/{sn}_SignKey.uskey', 'w').write(json.dumps({'keystore_b64':base64.b64encode(open(ks,'rb').read()).decode('ascii'),'store_pass':sp,'key_alias':ka,'key_pass':kp,'app_name':app_name,'package_name':pkg_name,'version_name':ver_name,'repo':os.environ.get('GITHUB_REPOSITORY','')}))
+          key_json = json.dumps({'keystore_b64':base64.b64encode(open(ks,'rb').read()).decode('ascii'),'store_pass':sp,'key_alias':ka,'key_pass':kp,'app_name':app_name,'package_name':pkg_name,'version_name':ver_name,'repo':os.environ.get('GITHUB_REPOSITORY','')})
+          open(f'signkey_artifact/{sn}_SignKey.uskey', 'w').write(key_json)
           def merge_tree(src, dst):
               os.makedirs(dst, exist_ok=True)
               for r, d, fls in os.walk(src):
@@ -92,38 +125,95 @@ jobs:
           comb = ''
           if not has_gradle:
               raw_srcs = glob.glob('*.java') + glob.glob('*.kt') + glob.glob('src/**/*.java', recursive=True) + glob.glob('src/**/*.kt', recursive=True)
+              raw_cpp = [p for ext in ('*.c','*.cpp','*.cc','*.cxx') for p in (glob.glob(ext) + glob.glob('cpp/**/' + ext, recursive=True) + glob.glob('jni/**/' + ext, recursive=True) + glob.glob('src/**/' + ext, recursive=True))]
+              raw_hdr = [p for ext in ('*.h','*.hpp') for p in (glob.glob(ext) + glob.glob('cpp/**/' + ext, recursive=True) + glob.glob('jni/**/' + ext, recursive=True) + glob.glob('src/**/' + ext, recursive=True))]
+              has_cpp = bool(raw_cpp) or os.path.exists('CMakeLists.txt') or os.path.exists('cpp/CMakeLists.txt')
+              has_web = (not raw_srcs) and (os.path.exists('index.html') or os.path.exists('www/index.html') or os.path.exists('web/index.html'))
+              if has_web:
+                  web_src_root = 'www' if os.path.exists('www/index.html') else ('web' if os.path.exists('web/index.html') else '.')
+                  os.makedirs('app/src/main/assets/www', exist_ok=True)
+                  skip_dirs = {'.git', '.github', 'app', 'output_artifacts', 'signkey_artifact', 'gradle', '.gradle'}
+                  web_exts = ('.html','.htm','.css','.js','.mjs','.json','.png','.jpg','.jpeg','.gif','.webp','.svg','.ico','.mp3','.wav','.ogg','.mp4','.webm','.woff','.woff2','.ttf','.otf','.txt','.xml')
+                  for r, d, fls in os.walk(web_src_root):
+                      d[:] = [x for x in d if x not in skip_dirs]
+                      rel = os.path.relpath(r, web_src_root)
+                      td = 'app/src/main/assets/www' if rel == '.' else os.path.join('app/src/main/assets/www', rel)
+                      for fn in fls:
+                          if fn.lower().endswith(web_exts) and fn not in ('AndroidManifest.xml', 'icon.png', 'ic_launcher.png'):
+                              os.makedirs(td, exist_ok=True)
+                              shutil.copy2(os.path.join(r, fn), os.path.join(td, fn))
+                  wpkg = pkg_name or 'com.us.webapp'
+                  web_java = (
+                      f'package {wpkg};\n'
+                      'import android.app.Activity;import android.content.Intent;import android.graphics.Color;import android.net.Uri;import android.os.Build;import android.os.Bundle;import android.view.View;import android.view.Window;import android.view.WindowInsets;import android.webkit.WebChromeClient;import android.webkit.WebSettings;import android.webkit.WebView;import android.webkit.WebViewClient;import android.widget.FrameLayout;\n'
+                      'public class MainActivity extends Activity {\n'
+                      '  private WebView wv;\n'
+                      '  protected void onCreate(Bundle b) {\n'
+                      '    requestWindowFeature(Window.FEATURE_NO_TITLE); super.onCreate(b);\n'
+                      '    FrameLayout root = new FrameLayout(this); root.setBackgroundColor(Color.BLACK);\n'
+                      '    if (Build.VERSION.SDK_INT >= 20) { root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { public WindowInsets onApplyWindowInsets(View v, WindowInsets i) { v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom()); return i; } }); }\n'
+                      '    wv = new WebView(this); WebSettings ws = wv.getSettings(); ws.setJavaScriptEnabled(true); ws.setDomStorageEnabled(true); ws.setAllowFileAccess(true); ws.setAllowFileAccessFromFileURLs(true); ws.setAllowUniversalAccessFromFileURLs(true); ws.setMediaPlaybackRequiresUserGesture(false);\n'
+                      '    wv.setWebChromeClient(new WebChromeClient());\n'
+                      '    wv.setWebViewClient(new WebViewClient() { public boolean shouldOverrideUrlLoading(WebView view, String url) { if (url != null && (url.startsWith("tel:") || url.startsWith("mailto:") || url.startsWith("whatsapp:") || url.contains("wa.me/"))) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); return true; } catch (Exception ignored) {} } return false; } });\n'
+                      '    root.addView(wv); setContentView(root); wv.loadUrl("file:///android_asset/www/index.html");\n'
+                      '  }\n'
+                      '  public void onBackPressed() { if (wv != null && wv.canGoBack()) { wv.goBack(); } else { super.onBackPressed(); } }\n'
+                      '}\n'
+                  )
+                  open('MainActivity.java', 'w', encoding='utf-8').write(web_java)
+                  raw_srcs = ['MainActivity.java']
+              if has_cpp and not raw_srcs:
+                  cpkg = pkg_name or 'com.us.nativeapp'
+                  ndk_java = (
+                      f'package {cpkg};\n'
+                      'import android.app.Activity;import android.graphics.Color;import android.os.Bundle;import android.view.Gravity;import android.widget.TextView;\n'
+                      'public class MainActivity extends Activity {\n'
+                      '  static { try { System.loadLibrary("usnative"); } catch (Throwable ignored) {} }\n'
+                      '  protected void onCreate(Bundle b) { super.onCreate(b); TextView tv = new TextView(this); tv.setGravity(Gravity.CENTER); tv.setTextColor(Color.WHITE); tv.setBackgroundColor(Color.parseColor("#0F172A")); tv.setTextSize(18); tv.setText("Native C/C++ Library Loaded"); setContentView(tv); }\n'
+                      '}\n'
+                  )
+                  open('MainActivity.java', 'w', encoding='utf-8').write(ndk_java)
+                  raw_srcs = ['MainActivity.java']
               file_meta = []
               for s in raw_srcs:
                   t = open(s, 'r', encoding='utf-8', errors='ignore').read()
-                  m = re.search(r'^\s*package\s+([a-zA-Z0-9_.]+)', t, re.M)
+                  clean_t = strip_comments_and_strings(t)
+                  m = re.search(r'^\s*package\s+([a-zA-Z0-9_.]+)', clean_t, re.M)
                   fp = m.group(1) if m else ''
-                  imps = re.findall(r'^\s*import\s+(?:static\s+)?([a-zA-Z0-9_.*]+)', t, re.M)
-                  is_main = ('class MainActivity' in t or 'extends Activity' in t or 'extends AppCompatActivity' in t or 'android.intent.action.MAIN' in t)
-                  file_meta.append((s, t, fp, imps, is_main))
-              for s, t, fp, imps, is_main in file_meta:
+                  imps = re.findall(r'^\s*import\s+(?:static\s+)?([a-zA-Z0-9_.*]+)', clean_t, re.M)
+                  is_main = ('class MainActivity' in clean_t or 'extends Activity' in clean_t or 'extends AppCompatActivity' in clean_t or 'android.intent.action.MAIN' in t)
+                  file_meta.append((s, t, clean_t, fp, imps, is_main))
+              for s, t, ct, fp, imps, is_main in file_meta:
                   if is_main and fp: det_pkg = fp; break
               else:
-                  for s, t, fp, imps, is_main in file_meta:
+                  for s, t, ct, fp, imps, is_main in file_meta:
                       if fp: det_pkg = fp; break
-              primary_imps = [im for s, t, fp, imps, _ in file_meta if (not fp or fp == det_pkg) for im in imps]
-              srcs = []
-              for s, t, fp, imps, is_main in file_meta:
-                  if not fp or fp == det_pkg or any(im == fp or im.startswith(fp + '.') for im in primary_imps):
-                      srcs.append(s)
-              if not srcs: srcs = raw_srcs
+              root_prefix = '.'.join(det_pkg.split('.')[:2]) if '.' in det_pkg else det_pkg
+              selected_set = set()
+              for s, t, ct, fp, imps, is_main in file_meta:
+                  if not fp or fp == det_pkg or fp.startswith(det_pkg + '.') or (root_prefix and (fp == root_prefix or fp.startswith(root_prefix + '.'))):
+                      selected_set.add(s)
+              changed = True
+              while changed:
+                  changed = False
+                  cur_imps = [im for s, t, ct, fp, imps, _ in file_meta if s in selected_set for im in imps]
+                  for s, t, ct, fp, imps, _ in file_meta:
+                      if s not in selected_set and fp and any(im == fp or im.startswith(fp + '.') for im in cur_imps):
+                          selected_set.add(s)
+                          changed = True
+              srcs = [s for s, t, ct, fp, imps, _ in file_meta if s in selected_set] or raw_srcs
               has_kt = any(s.endswith('.kt') for s in srcs)
               imp_list = []
-              for s in srcs:
-                  t = open(s, 'r', encoding='utf-8', errors='ignore').read()
-                  comb += '\n' + t
-                  for im in re.findall(r'^\s*import\s+(?:static\s+)?([a-zA-Z0-9_.*]+)', t, re.M):
-                      imp_list.append(im)
+              for s, t, ct, fp, imps, _ in file_meta:
+                  if s in srcs:
+                      comb += '\n' + t
+                      imp_list.extend(imps)
               os.makedirs('app/src/main/res/values', exist_ok=True)
               os.makedirs('app/src/main/assets', exist_ok=True)
               os.makedirs('app/libs', exist_ok=True)
               for s in srcs:
                   t = open(s, 'r', encoding='utf-8', errors='ignore').read()
-                  m = re.search(r'^\s*package\s+([a-zA-Z0-9_.]+)', t, re.M)
+                  m = re.search(r'^\s*package\s+([a-zA-Z0-9_.]+)', strip_comments_and_strings(t), re.M)
                   fp = m.group(1) if m else det_pkg
                   pdir = os.path.join('app/src/main/java', *fp.split('.'))
                   os.makedirs(pdir, exist_ok=True)
@@ -132,8 +222,8 @@ jobs:
                   if os.path.isdir(dname): merge_tree(dname, tdir)
               open('settings.gradle', 'w').write('pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "USApp"\ninclude ":app"\n')
               open('build.gradle', 'w').write('plugins {\n  id "com.android.application" version "8.5.2" apply false\n' + ('  id "org.jetbrains.kotlin.android" version "1.9.24" apply false\n' if has_kt else '') + '}\n')
-              open('gradle.properties', 'w').write('org.gradle.jvmargs=-Xmx2560m\nandroid.useAndroidX=true\norg.gradle.caching=true\norg.gradle.parallel=true\norg.gradle.configureondemand=true\n')
-              open('app/proguard-rules.pro', 'w').write('-dontwarn **\n-ignorewarnings\n-keep public class * extends android.app.Activity\n-keep public class * extends android.app.Service\n-keep public class * extends android.app.job.JobService\n-keep public class * extends android.content.BroadcastReceiver\n-keep public class * extends android.content.ContentProvider\n-keep public class * extends android.view.View { public <init>(android.content.Context); public <init>(android.content.Context, android.util.AttributeSet); }\n-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }\n')
+              open('gradle.properties', 'w').write('org.gradle.jvmargs=-Xmx2560m -XX:+UseParallelGC\nandroid.useAndroidX=true\nandroid.enableJetifier=false\nandroid.suppressUnsupportedCompileSdk=35\nkotlin.incremental=true\norg.gradle.caching=true\norg.gradle.parallel=true\norg.gradle.workers.max=4\norg.gradle.configureondemand=true\n')
+              open('app/proguard-rules.pro', 'w').write('-dontwarn **\n-ignorewarnings\n-keep public class * extends android.app.Activity\n-keep public class * extends android.app.Service\n-keep public class * extends android.app.job.JobService\n-keep public class * extends android.content.BroadcastReceiver\n-keep public class * extends android.content.ContentProvider\n-keep public class * extends android.view.View { public <init>(android.content.Context); public <init>(android.content.Context, android.util.AttributeSet); }\n-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }\n-keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }\n')
               app_id = pkg_name or det_pkg
               kt_opt = '  kotlinOptions { jvmTarget = "17" }\n' if has_kt else ''
               lib_map = [
@@ -159,7 +249,34 @@ jobs:
               extra_deps = [dep for key, dep in lib_map if any(im.startswith(key + '.') or im == key for im in imp_list)]
               if has_kt: extra_deps.append('implementation "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"')
               deps_body = 'implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])' + (('\n  ' + '\n  '.join(extra_deps)) if extra_deps else '')
-              open('app/build.gradle', 'w').write('plugins {\n  id "com.android.application"\n' + ('  id "org.jetbrains.kotlin.android"\n' if has_kt else '') + f'}}\nandroid {{\n  namespace "{det_pkg}"\n  compileSdk 35\n  defaultConfig {{\n    applicationId "{app_id}"\n    minSdk 21\n    targetSdk 35\n    versionCode {ver_code}\n    versionName "{ver_name}"\n  }}\n  buildTypes {{ release {{ minifyEnabled true; shrinkResources false; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro" }} }}\n  androidResources {{ noCompress += ["tflite", "onnx", "bin", "pb", "model", "task", "dat", "lite", "gguf", "ort"] }}\n  buildFeatures {{ aidl false; renderScript false; shaders false; buildConfig false }}\n  compileOptions {{ sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }}\n' + kt_opt + '}\ndependencies {\n  ' + deps_body + '\n}\n')
+              ndk_dc = ''
+              ndk_ext = ''
+              if has_cpp:
+                  os.makedirs('app/src/main/cpp', exist_ok=True)
+                  cpp_names = []
+                  for cf in raw_cpp:
+                      bn = os.path.basename(cf)
+                      shutil.copy2(cf, os.path.join('app/src/main/cpp', bn))
+                      if bn not in cpp_names: cpp_names.append(bn)
+                  for hf in raw_hdr:
+                      shutil.copy2(hf, os.path.join('app/src/main/cpp', os.path.basename(hf)))
+                  if os.path.exists('CMakeLists.txt'):
+                      shutil.copy2('CMakeLists.txt', 'app/src/main/cpp/CMakeLists.txt')
+                  elif os.path.exists('cpp/CMakeLists.txt'):
+                      shutil.copy2('cpp/CMakeLists.txt', 'app/src/main/cpp/CMakeLists.txt')
+                  elif cpp_names:
+                      lib_m = re.search(r'System\.loadLibrary\(\s*"([a-zA-Z0-9_-]+)"\s*\)', comb)
+                      lib_nm = lib_m.group(1) if lib_m else 'usnative'
+                      srcs_str = ' '.join(cpp_names)
+                      open('app/src/main/cpp/CMakeLists.txt', 'w').write('cmake_minimum_required(VERSION 3.22.1)\nproject("' + lib_nm + '")\nadd_library(' + lib_nm + ' SHARED ' + srcs_str + ')\ntarget_link_options(' + lib_nm + ' PRIVATE "-Wl,-z,max-page-size=16384")\nfind_library(log-lib log)\ntarget_link_libraries(' + lib_nm + ' $' + '{log-lib} android)\n')
+                  ndk_dc = '    ndk { abiFilters "arm64-v8a", "armeabi-v7a" }\n    externalNativeBuild { cmake { arguments "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384" } }\n'
+                  ndk_ext = '  externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } }\n'
+              for ic_cand in ('icon.png', 'ic_launcher.png', 'app_icon.png'):
+                  if os.path.exists(ic_cand):
+                      os.makedirs('app/src/main/res/drawable', exist_ok=True)
+                      shutil.copy2(ic_cand, 'app/src/main/res/drawable/app_icon.png')
+                      break
+              open('app/build.gradle', 'w').write('plugins {\n  id "com.android.application"\n' + ('  id "org.jetbrains.kotlin.android"\n' if has_kt else '') + f'}}\nandroid {{\n  namespace "{det_pkg}"\n  compileSdk 35\n  defaultConfig {{\n    applicationId "{app_id}"\n    minSdk 21\n    targetSdk 35\n    versionCode {ver_code}\n    versionName "{ver_name}"\n' + ndk_dc + '  }\n  buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro" } }\n' + ndk_ext + '  packaging { resources { excludes += ["META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/*.kotlin_module", "DebugProbesKt.bin"] } }\n  androidResources { noCompress += ["tflite", "onnx", "bin", "pb", "model", "task", "dat", "lite", "gguf", "ort"] }\n  buildFeatures { aidl false; renderScript false; shaders false; buildConfig false; viewBinding false }\n  lint { checkReleaseBuilds false; abortOnError false }\n  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }\n' + kt_opt + '}\ndependencies {\n  ' + deps_body + '\n}\n')
               xml_an = (app_name or 'My Android App').replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace("'", "\\'").replace('"', '\\"')
               open('app/src/main/res/values/strings.xml', 'w').write(f'<resources><string name="app_name">{xml_an}</string></resources>\n')
               if os.path.exists('AndroidManifest.xml') and not os.path.exists('app/src/main/AndroidManifest.xml'):
@@ -167,7 +284,7 @@ jobs:
           else:
               for s in glob.glob('app/src/main/java/**/*.java', recursive=True) + glob.glob('app/src/main/java/**/*.kt', recursive=True):
                   comb += '\n' + open(s, 'r', encoding='utf-8', errors='ignore').read()
-          code_only = re.sub(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|//[^\n]*|/\*.*?\*/', ' ', comb, flags=re.S)
+          code_only = strip_comments_and_strings(comb)
           def has_api(*toks): return any(re.search(r'\b' + re.escape(x) + r'\b', code_only) for x in toks)
           m_perms = ['<uses-permission android:name="android.permission.INTERNET"/>']
           auto_rt = []
@@ -223,7 +340,8 @@ jobs:
               prov = '<provider android:name=".ApkFileProvider" android:authorities="${applicationId}.apkprovider" android:exported="false" android:grantUriPermissions="true"/>' if has_api('ApkFileProvider') else ''
               jserv = '<service android:name=".MainActivity$UpdateCheckJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>' if has_api('UpdateCheckJobService') else ''
               pstr = ''.join(dict.fromkeys(m_perms))
-              open(mpath, 'w').write(f'<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="http://schemas.android.com/apk/res/android">{pstr}<application android:label="@string/app_name" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>{prov}{jserv}</application></manifest>')
+              icon_attr = ' android:icon="@drawable/app_icon"' if os.path.exists('app/src/main/res/drawable/app_icon.png') else ''
+              open(mpath, 'w').write(f'<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="http://schemas.android.com/apk/res/android">{pstr}<application android:label="@string/app_name"{icon_attr} android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>{prov}{jserv}</application></manifest>')
           else:
               mtxt = open(mpath, 'r', encoding='utf-8').read()
               add_p = ''.join([pt for pt in dict.fromkeys(m_perms) if pt.split('"')[1] not in mtxt])
@@ -378,7 +496,11 @@ jobs:
           set -e
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
           if [ -f ./gradlew ]; then chmod +x ./gradlew; GCMD="./gradlew"; else GCMD="gradle"; fi
-          if [ "${US_BUILD_FORMAT:-apk}" = "aab" ]; then $GCMD bundleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x test; else $GCMD assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x test || $GCMD assembleDebug -x test; fi
+          if [ "${US_BUILD_FORMAT:-apk}" = "aab" ]; then
+            $GCMD bundleRelease --build-cache --parallel -x test
+          else
+            $GCMD assembleRelease --build-cache --parallel -x test
+          fi
       - name: Sign & Publish Release
         env:
           US_BUILD_FORMAT: ${{ github.event.inputs.build_format }}
@@ -388,7 +510,7 @@ jobs:
         run: |
           set -e
           python3 - << 'PYEOF'
-          import os, re, glob, json, shutil, subprocess, urllib.request, urllib.error
+          import os, re, glob, json, shutil, subprocess, urllib.request, urllib.parse
           fmt = os.environ.get('US_BUILD_FORMAT', 'apk').strip().lower()
           app_name = os.environ.get('US_APP_NAME', '').strip() or 'US_App'
           ver_name = os.environ.get('US_VERSION_NAME', '').strip() or '1.0'
@@ -416,13 +538,17 @@ jobs:
                   pkg_fn = os.path.basename(out_pkg)
                   hdrs = {'Authorization': f'Bearer {gh_tok}', 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'}
                   req = urllib.request.Request(f'https://api.github.com/repos/{repo_slug}/releases', data=json.dumps({'tag_name': tag, 'name': f'{app_name} v{ver_name} (#{run_id})', 'draft': False, 'prerelease': False}).encode('utf-8'), headers=hdrs, method='POST')
-                  rel_obj = json.loads(urllib.request.urlopen(req, timeout=30).read().decode('utf-8'))
-                  up_url = rel_obj['upload_url'].split('{')[0] + f'?name={pkg_fn}'
+                  rel_obj = json.loads(urllib.request.urlopen(req, timeout=45).read().decode('utf-8'))
+                  up_url = rel_obj['upload_url'].split('{')[0] + '?name=' + urllib.parse.quote(pkg_fn)
                   up_req = urllib.request.Request(up_url, data=open(out_pkg, 'rb').read(), headers={'Authorization': f'Bearer {gh_tok}', 'Content-Type': 'application/octet-stream'}, method='POST')
-                  urllib.request.urlopen(up_req, timeout=60).read()
+                  urllib.request.urlopen(up_req, timeout=180).read()
               except Exception as ex:
                   print('Release publish note:', ex)
           PYEOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: us-sign-key
+          path: signkey_artifact/*
       - uses: actions/upload-artifact@v4
         with:
           name: us-build-output
