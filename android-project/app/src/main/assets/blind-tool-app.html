@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blind Tool Reader</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#020617">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Roboto:wght@400;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{font:400 18px/1.6 Roboto,Arial,sans-serif;background:#020617;color:#f8fafc;margin:0;overflow-x:hidden}
+[hidden]{display:none!important}
+:focus-visible{outline:4px solid #60a5fa;outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 14px;background:rgba(15,23,42,.92);border-bottom:1px solid #1e293b}
+.brand{text-align:left}
+h1{margin:0;font-size:28px;color:#3b82f6;line-height:1.15}
+header p{margin:2px 0 0;color:#94a3b8;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+.hacts{display:flex;gap:8px;align-items:center}
+.hbtn{min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font:700 14px Roboto,Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.hbtn.pri{background:#1d4ed8;border-color:#3b82f6}
+nav{display:flex;position:sticky;top:0;z-index:5;background:#020617;border-bottom:1px solid #1e293b}
+nav button{flex:1;padding:14px 4px;background:none;border:0;border-bottom:4px solid transparent;color:#cbd5e1;font:700 15px Roboto,Arial,sans-serif;cursor:pointer}
+nav button.on{color:#3b82f6;border-color:#3b82f6;background:rgba(59,130,246,.1)}
+.card{background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:16px;margin:12px auto;max-width:720px}
+.route-pill{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;background:#0f172a;border:1px solid #334155;font-size:13px;color:#cbd5e1;margin-bottom:10px}
+.route-pill b{color:#60a5fa}
+label.l{display:block;font-weight:700;color:#60a5fa;font-size:14px;margin:10px 0 4px}
+select,input[type=text],input[type=password],input[type=number],textarea{width:100%;min-height:50px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:12px;padding:10px 12px;font:inherit}
+textarea{min-height:110px;resize:vertical}
+.btn{min-height:50px;padding:10px 14px;border-radius:14px;border:1px solid #334155;background:#1e293b;color:#fff;font:700 15px Roboto,Arial,sans-serif;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.pri{background:#2563eb;border-color:#3b82f6}.grn{background:#047857;border-color:#10b981}.vio{background:#7c3aed;border-color:#a78bfa}.amb{background:#b45309;border-color:#f59e0b}.red{background:#991b1b;border-color:#ef4444}
+.pulse{animation:p 2s infinite}@keyframes p{0%{box-shadow:0 0 0 0 rgba(99,102,241,.7)}70%{box-shadow:0 0 0 14px rgba(99,102,241,0)}100%{box-shadow:0 0 0 0 rgba(99,102,241,0)}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.row>*{flex:1;min-width:120px}
+.row.nowrap>*{min-width:0}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.up{display:block;text-align:center;border:3px dashed #334155;border-radius:28px;padding:42px 14px;background:#0f172a;cursor:pointer;width:100%;color:inherit;font:inherit}
+.up b{display:block;font-size:25px;margin-top:8px}.up .e{font-size:56px}.up small{color:#94a3b8;font-weight:700}
+.hid{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+#out{font-family:'Noto Nastaliq Urdu',serif;font-size:24px;line-height:2.3;unicode-bidi:plaintext;white-space:pre-wrap;background:rgba(2,6,23,.8);border:1px solid #1e293b;border-radius:20px;padding:16px;min-height:140px;margin:12px 0}
+.bar{height:10px;background:#1e293b;border-radius:8px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;width:0;background:#3b82f6;transition:width .3s}
+.msg{padding:10px 12px;border-radius:12px;margin:6px 0;background:#1e293b;white-space:pre-wrap;unicode-bidi:plaintext}
+.urdu{font-family:'Noto Nastaliq Urdu',serif;line-height:2.3;direction:rtl;text-align:right;background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.28);border-radius:18px;padding:16px;margin:8px 0}
+.part{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;border:1px solid #1e293b;border-radius:14px;margin:6px 0;background:rgba(2,6,23,.7)}
+.part.act{border-color:#3b82f6;background:rgba(30,58,138,.3)}
+.saved-item{padding:12px;border:1px solid #334155;border-radius:14px;background:#0f172a;margin:8px 0}
+.saved-item .meta{font-size:13px;color:#94a3b8;margin:4px 0 8px}
+.kslot{display:flex;gap:6px;align-items:center;margin:6px 0}
+.kslot input{flex:1;min-width:0}
+.kslot .ktag{flex:0 0 64px;font-size:13px;font-weight:700;color:#93c5fd;text-align:center}
+.kslot .kbtn{flex:0 0 46px;min-height:46px;padding:4px;font-size:16px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#1e3a8a;color:#93c5fd;margin-left:6px}
+.badge.ok{background:#065f46;color:#a7f3d0}
+.badge.warn{background:#78350f;color:#fde68a}
+#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);background:#2563eb;color:#fff;padding:12px 20px;border-radius:14px;font-weight:700;z-index:50;max-width:92%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+video,audio{width:100%}video{max-height:360px;border-radius:16px;background:#000}
+a{color:#93c5fd}
+
+/* Modal / More Options */
+.modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.86);z-index:30;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:16px 10px}
+.modal{width:100%;max-width:720px;background:#0f172a;border:1px solid #334155;border-radius:24px;padding:16px;margin:10px 0 32px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.mhead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:10px;margin-bottom:12px}
+.mhead h2{margin:0;color:#60a5fa;font-size:22px}
+.mtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.mtabs button{flex:1;min-width:90px;min-height:44px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font:700 13px Roboto,Arial,sans-serif;cursor:pointer;padding:6px 8px}
+.mtabs button.on{background:#2563eb;border-color:#60a5fa;color:#fff}
+
+/* Background mini-bar (browser fallback) */
+#bgmini{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:12px;right:12px;max-width:520px;margin:0 auto;background:#0f172a;border:2px solid #3b82f6;border-radius:18px;padding:12px 14px;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 12px 32px rgba(0,0,0,.6)}
+body.bg-mode main,body.bg-mode nav,body.bg-mode header,body.bg-mode #top-controls{opacity:.15;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="toast" hidden role="status" aria-live="polite"></div>
+
+<header>
+  <div class="brand">
+    <h1>Blind Tool Reader <span class="badge ok" style="font-size:12px;vertical-align:middle">v1.1</span></h1>
+    <p>Advanced Multi-modal Reader</p>
+  </div>
+  <div class="hacts">
+    <button type="button" class="hbtn" id="btn-bg" aria-label="Hide app to background">⬇️ Hide</button>
+    <button type="button" class="hbtn pri" id="btn-more" aria-label="Open More Options and Settings">⋮ More Options</button>
+  </div>
+</header>
+
+<nav aria-label="Modes">
+  <button id="t-intro" class="on">Intro</button>
+  <button id="t-image">Photo</button>
+  <button id="t-video">Video</button>
+  <button id="t-pdf">PDF</button>
+</nav>
+
+<div class="card" id="top-controls">
+  <div class="route-pill" id="route-status" role="status">
+    <span>Keys: <b id="st-keys">Not set</b></span>
+    <span>PDF: <b id="st-pdf">—</b></span>
+    <span>Media/TTS: <b id="st-media">—</b></span>
+  </div>
+  <div class="grid">
+    <div>
+      <label class="l" for="voice">AI Voice Character</label>
+      <select id="voice">
+        <option value="Kore">Kore (Balanced)</option>
+        <option value="Zephyr">Zephyr (Clear/Fast)</option>
+        <option value="Puck">Puck (Friendly)</option>
+        <option value="Charon">Charon (Deep Voice)</option>
+        <option value="Aoede">Aoede (Warm Female)</option>
+        <option value="Fenrir">Fenrir (Strong Male)</option>
+      </select>
+    </div>
+    <div>
+      <label class="l" for="speed">Speech Playback Speed</label>
+      <select id="speed">
+        <option value="0.75">0.75x (Slow / Study)</option>
+        <option value="1" selected>1.0x (Normal)</option>
+        <option value="1.25">1.25x (Fast)</option>
+        <option value="1.5">1.5x (Faster)</option>
+        <option value="1.75">1.75x (Rapid)</option>
+        <option value="2">2.0x (Max Speed)</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<main>
+<section class="sec card" id="c-intro">
+  <h2 style="color:#3b82f6;margin-top:0">Welcome</h2>
+  <p>This app reads PDFs, describes photos and full videos (with sound), and turns any text into natural AI speech. Tap <strong>⋮ More Options</strong> at the top to save up to 6 Gemini API keys and your OpenRouter key, pick AI models, view your saved PDFs and audio, or send feedback.</p>
+  <div class="urdu">اس ایپ کے ذریعے آپ پوری ویڈیو (آواز سمیت) کی تفصیل، تصویروں کا متن اور پی ڈی ایف سن سکتے ہیں۔ اوپر <strong>⋮ More Options</strong> کا بٹن دبا کر آپ اپنی 6 جیمنائی اور اوپن راؤٹر API Keys محفوظ کر سکتے ہیں۔ اگر دونوں Keys لگائیں تو پی ڈی ایف سے ٹیکسٹ اوپن راؤٹر نکالے گا اور باقی ویڈیو اور آڈیو کا کام جیمنائی کرے گا۔</div>
+  <div class="row">
+    <button type="button" class="btn pri" id="go-keys">🔑 Add API Keys</button>
+    <button type="button" class="btn grn" id="go-lib">📂 Saved Library</button>
+  </div>
+</section>
+
+<section class="sec card" id="c-image" hidden>
+  <button type="button" class="up" id="u-image" data-for="f-image"><span class="e">📸</span><b>Upload Photo(s)</b><small>Reads text (several allowed) or describes the image</small></button>
+  <input type="file" class="hid" id="f-image" accept="image/*" multiple>
+  <label class="l" for="f-cam">Or take a new photo</label>
+  <input type="file" id="f-cam" accept="image/*" capture="environment" style="display:block;color:#fff">
+</section>
+
+<section class="sec card" id="c-video" hidden>
+  <button type="button" class="up" id="u-video" data-for="f-video"><span class="e">📽️</span><b>Upload Video</b><small>Watches the whole video and listens to its sound (large videos too)</small></button>
+  <input type="file" class="hid" id="f-video" accept="video/*,.mp4,.mov,.mkv,.webm,.3gp">
+</section>
+
+<section class="sec card" id="c-pdf" hidden>
+  <button type="button" class="up" id="u-pdf" data-for="f-pdf"><span class="e">📖</span><b>Upload PDF</b><small>Reads text page by page (auto-uses OpenRouter if configured)</small></button>
+  <input type="file" class="hid" id="f-pdf" accept="application/pdf,.pdf">
+  <div id="pdf-quick-lib" class="row" style="margin-top:12px">
+    <button type="button" class="btn grn" id="btn-open-saved-pdf">📂 Resume Saved PDF</button>
+  </div>
+</section>
+
+<div id="res" class="card" hidden>
+  <h2 style="margin:0;color:#60a5fa">Result</h2>
+  <p id="status" role="status" aria-live="polite" style="color:#94a3b8;font-weight:700;margin:4px 0"></p>
+  <div class="bar" id="barw" hidden><i id="bar"></i></div>
+
+  <div id="pdfc" hidden>
+    <div class="row nowrap">
+      <button class="btn" id="prev">◀ Prev</button>
+      <b id="pind" style="text-align:center;color:#60a5fa;font-size:15px">Page 1 / 1</b>
+      <button class="btn pri" id="next">Next ▶</button>
+    </div>
+    <div class="row">
+      <button class="btn vio" id="jump">Jump to Page</button>
+      <button class="btn" id="all">📚 Read All Pages</button>
+      <button class="btn grn" id="save-pdf-prog">💾 Save PDF Progress</button>
+    </div>
+    <div id="jp" hidden class="card" style="margin:8px 0">
+      <label class="l" for="ja">Starting page number</label><input type="number" id="ja" min="1">
+      <label class="l" for="jb">Ending page number</label><input type="number" id="jb" min="1">
+      <div class="row"><button class="btn" id="jc">Cancel</button><button class="btn vio" id="jgo">Process</button></div>
+    </div>
+  </div>
+
+  <div id="vp" hidden><video id="player" controls playsinline></video></div>
+
+  <div id="acts" class="row" hidden>
+    <button class="btn vio pulse" id="gen">🎧 Generate AI Audio</button>
+    <button class="btn" id="copy">📋 Copy Text</button>
+    <button class="btn" id="share">📤 Share Text</button>
+    <button class="btn" id="savet">💾 Save Text</button>
+  </div>
+
+  <div id="out" tabindex="-1" dir="auto"></div>
+
+  <div id="abox" hidden>
+    <div class="card" style="margin:8px 0">
+      <div class="row">
+        <b id="alabel" style="color:#93c5fd">Audio Player</b>
+        <button class="btn amb" id="tpause" hidden>⏸ Pause TTS</button>
+        <button class="btn" id="retry" hidden>🔄 Retry Failed Parts</button>
+      </div>
+      <button class="btn pri" id="play" style="width:100%;font-size:20px;padding:16px;margin-bottom:8px">🔊 PLAY AUDIO</button>
+      <audio id="aud" controls></audio>
+    </div>
+
+    <div class="card" id="parts" style="margin:8px 0" hidden>
+      <div class="row">
+        <b style="color:#a5b4fc">Audio Parts Queue (auto-advances)</b>
+        <span id="psum" style="color:#94a3b8;text-align:right"></span>
+      </div>
+      <div id="plist"></div>
+    </div>
+
+    <div class="row">
+      <button class="btn pri" id="saveAll" disabled>💾 Download Full Audio</button>
+      <button class="btn grn" id="shareAll" disabled>📤 Share Audio</button>
+    </div>
+    <div class="row">
+      <button class="btn vio" id="saveLibA" disabled>⭐ Save Audio to Library</button>
+      <button class="btn" id="save">💾 Save Current Part</button>
+      <button class="btn amb" id="bg-from-audio">⬇️ Hide Background</button>
+    </div>
+  </div>
+
+  <div id="tools" hidden>
+    <h3 style="color:#60a5fa">✨ Interactive AI Copilot</h3>
+    <div class="grid" id="tgrid"></div>
+    <div class="row">
+      <select id="tl" aria-label="Translate to">
+        <option>Urdu</option><option>English</option><option>Arabic</option><option>Spanish</option>
+      </select>
+      <button class="btn" id="tgo">✨ Translate</button>
+    </div>
+    <h4 style="color:#94a3b8">✨ Ask Questions (Web Search Enabled)</h4>
+    <div id="chat"></div>
+    <div class="row nowrap">
+      <button class="btn" id="mic" aria-label="Ask with microphone" style="flex:0 0 58px">🎤</button>
+      <input type="text" id="q" placeholder="Ask about a novel, drama or this media…" aria-label="Your question" style="flex:3">
+      <button class="btn pri" id="ask" style="flex:0 0 82px">Ask</button>
+    </div>
+  </div>
+</div>
+</main>
+
+<!-- MORE OPTIONS MODAL -->
+<div class="modal-bg" id="modal-more" hidden role="dialog" aria-modal="true" aria-labelledby="m-title">
+  <div class="modal">
+    <div class="mhead">
+      <h2 id="m-title">⋮ More Options</h2>
+      <button type="button" class="btn red" id="m-close" style="min-height:42px;padding:6px 14px" aria-label="Close settings">✕ Close</button>
+    </div>
+    <div class="mtabs" role="tablist">
+      <button type="button" role="tab" class="on" data-mtab="keys">🔑 API Keys</button>
+      <button type="button" role="tab" data-mtab="models">🤖 Models</button>
+      <button type="button" role="tab" data-mtab="library">📂 Saved</button>
+      <button type="button" role="tab" data-mtab="about">ℹ️ About & Help</button>
+    </div>
+
+    <!-- TAB: API KEYS -->
+    <div class="mpane" id="mp-keys">
+      <p style="font-size:14px;color:#cbd5e1;margin-top:0">Save up to <strong>6 Gemini API keys</strong> (auto-rotates if one hits quota) and <strong>OpenRouter API keys</strong>. When both are saved, OpenRouter extracts text from PDFs while Gemini handles video, photos, and AI audio.</p>
+
+      <h3 style="color:#60a5fa;margin:10px 0 4px">Gemini API Keys (Up to 6)</h3>
+      <div id="gem-keys-list"></div>
+
+      <h3 style="color:#a78bfa;margin:16px 0 4px">OpenRouter API Keys (For PDF Text Extraction)</h3>
+      <div id="or-keys-list"></div>
+
+      <div class="row" style="margin-top:14px">
+        <button type="button" class="btn pri" id="btn-save-all-keys">💾 Save All Keys</button>
+        <button type="button" class="btn red" id="btn-clear-keys">🗑 Clear Empty / Reset</button>
+      </div>
+    </div>
+
+    <!-- TAB: MODELS -->
+    <div class="mpane" id="mp-models" hidden>
+      <p style="font-size:14px;color:#cbd5e1;margin-top:0">Choose which AI models to use. If a model returns a 404 error, the app automatically tries the next fallback model.</p>
+
+      <label class="l" for="sel-gem-model">Gemini Text / Vision / Video Model</label>
+      <select id="sel-gem-model">
+        <option value="gemini-helium">gemini-helium (Default - Free & Paid)</option>
+        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast / Low-Cost)</option>
+        <option value="gemini-4-hydrogen">gemini-4-hydrogen (Everyday Multimodal)</option>
+        <option value="gemini-3.8-flash">gemini-3.8-flash (Legacy Flash)</option>
+        <option value="gemini-4-argon">gemini-4-argon (Paid Frontier)</option>
+        <option value="gemini-4-carbon">gemini-4-carbon (Paid Max Reasoning)</option>
+        <option value="custom">Custom Model ID…</option>
+      </select>
+      <input type="text" id="cust-gem-model" placeholder="Enter custom Gemini model ID" hidden style="margin-top:6px">
+
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn vio" id="btn-fetch-models">🔄 Fetch Live Models from Gemini</button>
+      </div>
+      <div id="fetch-status" style="font-size:13px;color:#94a3b8;margin-bottom:8px"></div>
+
+      <label class="l" for="sel-tts-model">Gemini Audio (TTS) Model</label>
+      <select id="sel-tts-model">
+        <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts (Recommended)</option>
+        <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts (Fastest)</option>
+        <option value="gemini-2.5-flash-preview-tts">gemini-2.5-flash-preview-tts (Fallback)</option>
+        <option value="custom">Custom TTS Model ID…</option>
+      </select>
+      <input type="text" id="cust-tts-model" placeholder="Enter custom TTS model ID" hidden style="margin-top:6px">
+
+      <label class="l" for="sel-or-model">OpenRouter Model (PDF OCR / Text)</label>
+      <select id="sel-or-model">
+        <option value="google/gemini-2.5-flash">google/gemini-2.5-flash (Recommended)</option>
+        <option value="google/gemini-2.0-flash-001">google/gemini-2.0-flash-001 (Fast)</option>
+        <option value="openai/gpt-4o-mini">openai/gpt-4o-mini (Accurate OCR)</option>
+        <option value="qwen/qwen2.5-vl-72b-instruct:free">qwen/qwen2.5-vl-72b-instruct:free (Free Vision)</option>
+        <option value="meta-llama/llama-3.2-11b-vision-instruct:free">meta-llama/llama-3.2-11b-vision-instruct:free (Free)</option>
+        <option value="custom">Custom OpenRouter Model ID…</option>
+      </select>
+      <input type="text" id="cust-or-model" placeholder="Enter OpenRouter model slug" hidden style="margin-top:6px">
+
+      <button type="button" class="btn pri" id="btn-save-models" style="width:100%;margin-top:14px">💾 Save Model Settings</button>
+    </div>
+
+    <!-- TAB: SAVED LIBRARY -->
+    <div class="mpane" id="mp-library" hidden>
+      <h3 style="color:#60a5fa;margin-top:0">📄 Saved PDF Readings</h3>
+      <div id="saved-pdfs-list"><p style="color:#94a3b8;font-size:14px">No saved PDF readings yet.</p></div>
+
+      <h3 style="color:#a78bfa;margin-top:18px">🎧 Saved Audio Library</h3>
+      <div id="saved-audio-list"><p style="color:#94a3b8;font-size:14px">No saved audio files yet.</p></div>
+    </div>
+
+    <!-- TAB: ABOUT & HELP -->
+    <div class="mpane" id="mp-about" hidden>
+      <div class="saved-item">
+        <h3 style="margin:0 0 4px;color:#60a5fa">Blind Tool Reader v1.1</h3>
+        <p style="margin:0;font-size:14px;color:#cbd5e1">Accessible Multi-modal AI Reader for visually impaired users. Built for Android APK & Web.</p>
+        <p style="margin:6px 0 0;font-size:13px;color:#94a3b8">Package: <code>com.blindtool.reader</code></p>
+      </div>
+
+      <h3 style="color:#60a5fa;margin:14px 0 6px">📖 How to Use</h3>
+      <div class="urdu" style="font-size:18px">
+        1. اوپر <strong>⋮ More Options</strong> کھولیں اور <strong>API Keys</strong> میں اپنی 6 تک جیمنائی Keys اور اوپن راؤٹر Key سیو کریں۔<br>
+        2. اگر دونوں Keys لگی ہوں تو PDF کا ٹیکسٹ اوپن راؤٹر نکالے گا اور ویڈیو، تصویر اور آڈیو جیمنائی بنائے گا۔<br>
+        3. اگر ماڈل 404 ایرر آئے تو <strong>Models</strong> ٹیب میں جا کر <strong>Fetch Live Models</strong> دبائیں۔<br>
+        4. PDF پڑھتے ہوئے <strong>Save PDF Progress</strong> سے اپنا پڑھا ہوا حصہ محفوظ کریں اور بعد میں <strong>Saved</strong> ٹیب سے وہیں سے جاری رکھیں۔<br>
+        5. آڈیو کے تمام حصے تیار ہونے پر <strong>Download Full Audio</strong> دبائیں تو پوری آڈیو ایک ہی فائل میں ڈاؤن لوڈ ہو جائے گی۔<br>
+        6. <strong>Hide</strong> بٹن سے ایپ بیک گراؤنڈ میں چھپ جائے گی اور آڈیو چلتی رہے گی۔
+      </div>
+
+      <h3 style="color:#10b981;margin:14px 0 6px">💬 Feedback / Contact Developer</h3>
+      <p style="font-size:14px;color:#cbd5e1;margin:0 0 6px">Write your feedback, bug report, or suggestion below. Tap Send to reach the developer directly (number is kept private inside the app).</p>
+      <label class="l" for="fb-msg">Your Message / Feedback</label>
+      <textarea id="fb-msg" placeholder="Type your feedback or question here (Urdu or English)…"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn grn" id="btn-fb-wa">💬 Send via WhatsApp</button>
+        <button type="button" class="btn pri" id="btn-fb-sms">📩 Send via SMS</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BROWSER BACKGROUND MINI PLAYER -->
+<div id="bgmini" hidden>
+  <div>
+    <b style="color:#60a5fa;display:block;font-size:14px">Blind Tool Reader (Background)</b>
+    <span id="bg-info" style="font-size:12px;color:#cbd5e1">Audio ready</span>
+  </div>
+  <div style="display:flex;gap:6px">
+    <button type="button" class="btn pri" id="bg-play" style="min-height:42px;padding:6px 12px">⏯</button>
+    <button type="button" class="btn" id="bg-restore" style="min-height:42px;padding:6px 12px">⬆ Show</button>
+  </div>
+</div>
+
+<script>
+window.addEventListener('error',e=>{try{note('Script error: '+e.message)}catch(_){}});
+window.addEventListener('unhandledrejection',e=>{try{note('Error: '+(e.reason&&e.reason.message||e.reason))}catch(_){}});
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const SYS="You are an assistant for a blind user. Reply in the language the user writes in. When working on a given text, file or image, reply in that text's language; if there is none (a photo without writing, or a video), reply in Urdu. Use plain spoken sentences only: no markdown, no asterisks, no hashes, no bullet marks, no tables. Never guess who a real person is from their face. Say honestly when something is unclear.";
+const API="https://generativelanguage.googleapis.com/v1beta/models/";
+const OR_API="https://openrouter.ai/api/v1/chat/completions";
+
+const DEFAULT_GEM_MODELS=["gemini-helium","gemini-3.5-flash-lite","gemini-4-hydrogen","gemini-3.8-flash"];
+const DEFAULT_TTS_MODELS=["gemini-3.8-flash-tts","gemini-3.8-flash-lite-tts","gemini-2.5-flash-preview-tts"];
+const DEFAULT_OR_MODEL="google/gemini-2.5-flash";
+
+/* Obfuscated developer contact number (never displayed in UI text) */
+const _dc=()=>atob("OTIzNDU3MDYyMzUw");
+
+/* State */
+let mode="intro",M=[],TEXT="",pdf=null,pdfName="document.pdf",pn=1,pt=1,pieces={},parts=[],ai0=0,paused=false,curBlob=null,gemKeyIdx=0,orKeyIdx=0;
+
+const note=m=>{const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(note.t);note.t=setTimeout(()=>t.hidden=true,4200)};
+const clean=t=>(t||"").replace(/[*#_`~]/g,"").replace(/[\u200B-\u200D\uFEFF]/g,"").trim();
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){note("Storage full or blocked.")}};
+
+/* ===== API KEYS MANAGEMENT (6 Gemini + 2 OpenRouter) ===== */
+function getGemKeys(){
+  let arr=lsGet("bt_gem_keys",null);
+  if(!Array.isArray(arr)){
+    const old=(()=>{try{return localStorage.getItem("bt_key")||""}catch(e){return ""}})();
+    arr=[old,"","","","",""];
+  }
+  while(arr.length<6)arr.push("");
+  return arr.slice(0,6);
+}
+function getActiveGemKeys(){return getGemKeys().map(k=>k.trim()).filter(Boolean)}
+function getOrKeys(){
+  let arr=lsGet("bt_or_keys",["",""]);
+  while(arr.length<2)arr.push("");
+  return arr.slice(0,2);
+}
+function getActiveOrKeys(){return getOrKeys().map(k=>k.trim()).filter(Boolean)}
+
+function renderKeyInputs(){
+  const gl=$("#gem-keys-list");gl.textContent="";
+  getGemKeys().forEach((val,i)=>{
+    const d=document.createElement("div");d.className="kslot";
+    const lbl=document.createElement("span");lbl.className="ktag";lbl.textContent="Key "+(i+1);
+    const inp=document.createElement("input");inp.type="password";inp.autocomplete="off";inp.id="gk-"+i;inp.value=val;inp.placeholder="Gemini API Key "+(i+1);
+    const eye=document.createElement("button");eye.type="button";eye.className="btn kbtn";eye.textContent="👁";eye.setAttribute("aria-label","Show or hide Gemini key "+(i+1));
+    eye.onclick=()=>{inp.type=inp.type==="password"?"text":"password"};
+    d.append(lbl,inp,eye);gl.append(d);
+  });
+  const ol=$("#or-keys-list");ol.textContent="";
+  getOrKeys().forEach((val,i)=>{
+    const d=document.createElement("div");d.className="kslot";
+    const lbl=document.createElement("span");lbl.className="ktag";lbl.textContent="OR "+(i+1);
+    const inp=document.createElement("input");inp.type="password";inp.autocomplete="off";inp.id="ok-"+i;inp.value=val;inp.placeholder="OpenRouter API Key "+(i+1);
+    const eye=document.createElement("button");eye.type="button";eye.className="btn kbtn";eye.textContent="👁";eye.setAttribute("aria-label","Show or hide OpenRouter key "+(i+1));
+    eye.onclick=()=>{inp.type=inp.type==="password"?"text":"password"};
+    d.append(lbl,inp,eye);ol.append(d);
+  });
+}
+
+function updateRouteStatus(){
+  const gk=getActiveGemKeys().length,ok=getActiveOrKeys().length;
+  $("#st-keys").textContent=(gk?gk+" Gemini":"0 Gemini")+" / "+(ok?ok+" OR":"0 OR");
+  $("#st-pdf").textContent=ok?"OpenRouter":(gk?"Gemini":"Need Key");
+  $("#st-media").textContent=gk?"Gemini":(ok?"OR (Text only)":"Need Key");
+}
+
+$("#btn-save-all-keys").onclick=()=>{
+  const g=[0,1,2,3,4,5].map(i=>($("#gk-"+i)?.value||"").trim());
+  const o=[0,1].map(i=>($("#ok-"+i)?.value||"").trim());
+  lsSet("bt_gem_keys",g);
+  lsSet("bt_or_keys",o);
+  try{if(g[0])localStorage.setItem("bt_key",g[0])}catch(e){}
+  updateRouteStatus();
+  note("Saved "+g.filter(Boolean).length+" Gemini & "+o.filter(Boolean).length+" OpenRouter key(s).");
+};
+$("#btn-clear-keys").onclick=()=>{
+  if(!confirm("Clear all saved API keys?"))return;
+  lsSet("bt_gem_keys",["","","","","",""]);
+  lsSet("bt_or_keys",["",""]);
+  try{localStorage.removeItem("bt_key")}catch(e){}
+  renderKeyInputs();updateRouteStatus();note("All keys cleared.");
+};
+
+/* ===== MODEL SETTINGS ===== */
+const RETIRED_MODELS=["gemini-2.5-flash-preview-09-2025","gemini-2.0-flash-exp","gemini-1.5-flash","gemini-1.5-pro"];
+function getModelCfg(){
+  const cfg=lsGet("bt_models",{
+    gem:"gemini-helium",
+    tts:"gemini-3.8-flash-tts",
+    or:DEFAULT_OR_MODEL
+  });
+  let changed=false;
+  if(!cfg.gem||RETIRED_MODELS.includes(cfg.gem)){cfg.gem="gemini-helium";changed=true}
+  if(!cfg.tts||RETIRED_MODELS.includes(cfg.tts)){cfg.tts="gemini-3.8-flash-tts";changed=true}
+  if(!cfg.or){cfg.or=DEFAULT_OR_MODEL;changed=true}
+  if(changed)lsSet("bt_models",cfg);
+  return cfg;
+}
+function loadModelUI(){
+  const c=getModelCfg();
+  const setSel=(selId,custId,val)=>{
+    const sel=$(selId),cust=$(custId);
+    const has=[...sel.options].some(o=>o.value===val);
+    if(has){sel.value=val;cust.hidden=true;cust.value=""}
+    else{sel.value="custom";cust.hidden=false;cust.value=val}
+  };
+  setSel("#sel-gem-model","#cust-gem-model",c.gem);
+  setSel("#sel-tts-model","#cust-tts-model",c.tts);
+  setSel("#sel-or-model","#cust-or-model",c.or);
+}
+["#sel-gem-model","#sel-tts-model","#sel-or-model"].forEach((s,idx)=>{
+  const cust=["#cust-gem-model","#cust-tts-model","#cust-or-model"][idx];
+  $(s).onchange=()=>{$(cust).hidden=$(s).value!=="custom"};
+});
+$("#btn-save-models").onclick=()=>{
+  const pick=(s,c)=>$(s).value==="custom"?($(c).value.trim()||""):$(s).value;
+  const cfg={
+    gem:pick("#sel-gem-model","#cust-gem-model")||DEFAULT_GEM_MODELS[0],
+    tts:pick("#sel-tts-model","#cust-tts-model")||DEFAULT_TTS_MODELS[0],
+    or:pick("#sel-or-model","#cust-or-model")||DEFAULT_OR_MODEL
+  };
+  lsSet("bt_models",cfg);
+  note("Models saved!");
+};
+
+$("#btn-fetch-models").onclick=async()=>{
+  const keys=getActiveGemKeys();
+  if(!keys.length)return note("Save at least one Gemini API key first.");
+  $("#fetch-status").textContent="Fetching live models from Google…";
+  try{
+    const r=await fetch(API+"?key="+encodeURIComponent(keys[0]));
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const j=await r.json();
+    const list=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace(/^models\//,""));
+    if(!list.length)throw new Error("No models returned.");
+    const sel=$("#sel-gem-model");const cur=sel.value;
+    sel.textContent="";
+    const textModels=list.filter(n=>!n.includes("tts")&&!n.includes("embedding")&&!n.includes("imagen"));
+    (textModels.length?textModels:list).forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;sel.append(o)});
+    const co=document.createElement("option");co.value="custom";co.textContent="Custom Model ID…";sel.append(co);
+    if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+    const tsel=$("#sel-tts-model");const tcur=tsel.value;
+    const ttsModels=list.filter(n=>n.includes("tts"));
+    if(ttsModels.length){
+      tsel.textContent="";
+      ttsModels.forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;tsel.append(o)});
+      const tco=document.createElement("option");tco.value="custom";tco.textContent="Custom TTS Model ID…";tsel.append(tco);
+      if([...tsel.options].some(o=>o.value===tcur))tsel.value=tcur;
+    }
+    $("#fetch-status").textContent="Loaded "+textModels.length+" Gemini models & "+ttsModels.length+" TTS models. Tap Save Model Settings.";
+    note("Models updated!");
+  }catch(e){
+    $("#fetch-status").textContent="Could not fetch models: "+e.message;
+    note("Model fetch failed.");
+  }
+};
+
+/* ===== MORE OPTIONS MODAL ===== */
+function openMore(tabName="keys"){
+  renderKeyInputs();loadModelUI();renderSavedPDFs();renderSavedAudios();
+  $("#modal-more").hidden=false;
+  switchMTab(tabName);
+}
+function closeMore(){$("#modal-more").hidden=true}
+function switchMTab(id){
+  $$(".mtabs button").forEach(b=>b.classList.toggle("on",b.dataset.mtab===id));
+  $$(".mpane").forEach(p=>p.hidden=p.id!=="mp-"+id);
+  if(id==="library"){renderSavedPDFs();renderSavedAudios()}
+}
+$("#btn-more").onclick=()=>openMore("keys");
+$("#m-close").onclick=closeMore;
+$("#go-keys").onclick=()=>openMore("keys");
+$("#go-lib").onclick=()=>openMore("library");
+$("#btn-open-saved-pdf").onclick=()=>openMore("library");
+$$(".mtabs button").forEach(b=>b.onclick=()=>switchMTab(b.dataset.mtab));
+
+/* ===== FEEDBACK (HIDDEN NUMBER) ===== */
+function sendFeedback(channel){
+  const msg=$("#fb-msg").value.trim()||"Assalam-o-Alaikum, I am using Blind Tool Reader and want to share feedback:";
+  const num=_dc();
+  const url=channel==="wa"
+    ?"https://wa.me/"+num+"?text="+encodeURIComponent(msg)
+    :"sms:+"+num+"?body="+encodeURIComponent(msg);
+  if(window.Android&&Android.openExternalUrl){Android.openExternalUrl(url);return}
+  window.open(url,"_blank","noopener");
+}
+$("#btn-fb-wa").onclick=()=>sendFeedback("wa");
+$("#btn-fb-sms").onclick=()=>sendFeedback("sms");
+
+/* ===== HIDE TO BACKGROUND + MEDIA SESSION ===== */
+function setupMediaSession(title){
+  if(!("mediaSession" in navigator))return;
+  try{
+    navigator.mediaSession.metadata=new MediaMetadata({title:title||"Blind Tool Reader",artist:"AI Voice Reader"});
+    navigator.mediaSession.setActionHandler("play",()=>$("#aud").play().catch(()=>{}));
+    navigator.mediaSession.setActionHandler("pause",()=>$("#aud").pause());
+    navigator.mediaSession.setActionHandler("previoustrack",()=>{if(ai0>0)pick(ai0-1)});
+    navigator.mediaSession.setActionHandler("nexttrack",()=>{if(ai0+1<parts.length&&parts[ai0+1].s==="ready")pick(ai0+1)});
+  }catch(e){}
+}
+function keepAliveStart(msg){
+  try{if(window.Android&&Android.startBackgroundWork)Android.startBackgroundWork(msg||"Processing in background…")}catch(_){}
+}
+function keepAliveStop(){
+  try{if(window.Android&&Android.stopBackgroundWork)Android.stopBackgroundWork()}catch(_){}
+}
+function hideBackground(){
+  keepAliveStart(parts.length?("Playing audio ("+(ai0+1)+"/"+parts.length+")"):"Running in background…");
+  if(window.Android&&Android.moveToBackground){
+    Android.moveToBackground();
+    note("Running in background…");
+    return;
+  }
+  document.body.classList.add("bg-mode");
+  $("#bgmini").hidden=false;
+  $("#bg-info").textContent=parts.length?("Part "+(ai0+1)+"/"+parts.length):"Audio minimized";
+}
+function restoreForeground(){
+  document.body.classList.remove("bg-mode");
+  $("#bgmini").hidden=true;
+}
+$("#btn-bg").onclick=hideBackground;
+$("#bg-from-audio").onclick=hideBackground;
+$("#bg-restore").onclick=restoreForeground;
+$("#bg-play").onclick=()=>{const a=$("#aud");if(a.paused)a.play().catch(()=>{});else a.pause()};
+
+/* ===== MAIN TABS ===== */
+function tab(id){
+  mode=id;
+  $$(".sec").forEach(s=>s.hidden=s.id!=="c-"+id);
+  $$("nav button").forEach(b=>b.classList.toggle("on",b.id==="t-"+id));
+  $("#pdfc").hidden=id!=="pdf"||!pdf;
+  $("#vp").hidden=id!=="video"||!$("#player").src;
+  tools();
+  const u=$("#u-"+id);if(u)setTimeout(()=>u.focus(),50);
+}
+["intro","image","video","pdf"].forEach(id=>$("#t-"+id).onclick=()=>tab(id));
+$$(".up").forEach(u=>u.onclick=()=>$("#"+u.dataset.for).click());
+
+/* ===== GEMINI API (with multi-key + model fallback) ===== */
+async function gem(partsArr,web){
+  const keys=getActiveGemKeys();
+  if(!keys.length)throw new Error("Open ⋮ More Options → API Keys and save a Gemini API key first.");
+  const sel=getModelCfg().gem;
+  const models=[sel,...DEFAULT_GEM_MODELS.filter(m=>m!==sel)];
+  let last;
+  for(let ki=0;ki<keys.length;ki++){
+    const key=keys[(gemKeyIdx+ki)%keys.length];
+    for(const m of models){
+      for(let i=0;i<2;i++){
+        try{
+          const body={systemInstruction:{parts:[{text:SYS}]},contents:[{parts:partsArr}]};
+          if(web)body.tools=[{google_search:{}}];
+          const r=await fetch(API+m+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+          if(r.ok){
+            gemKeyIdx=(gemKeyIdx+ki)%keys.length;
+            const j=await r.json();
+            return clean((j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join(""))||"No content recognized.";
+          }
+          const t=await r.text();
+          last=new Error("API "+r.status+" ("+m+"): "+t.slice(0,180));
+          if(r.status===404||r.status===400)break; // try next model
+          if(r.status===401||r.status===403||r.status===429){i=2;break} // rotate key
+        }catch(e){last=e}
+        await sleep(900*(i+1));
+      }
+      if(last&&/401|403|429/.test(last.message))break; // next key
+    }
+  }
+  // Auto-discover a live working model if all candidates returned 404
+  if(last&&/404/.test(last.message)&&!gem._discovered){
+    gem._discovered=true;
+    try{
+      const key=keys[gemKeyIdx%keys.length];
+      const lr=await fetch(API+"?key="+encodeURIComponent(key));
+      if(lr.ok){
+        const lj=await lr.json();
+        const avail=(lj.models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes("generateContent")).map(x=>x.name.replace(/^models\//,"")).filter(n=>!n.includes("tts")&&!n.includes("embedding")&&!n.includes("imagen"));
+        const pick=avail.find(n=>/helium|flash|hydrogen/i.test(n))||avail[0];
+        if(pick){
+          const cfg=getModelCfg();cfg.gem=pick;lsSet("bt_models",cfg);
+          gem._discovered=false;
+          return await gem(partsArr,web);
+        }
+      }
+    }catch(_){}
+    gem._discovered=false;
+  }
+  throw last;
+}
+
+/* ===== OPENROUTER API (PDF OCR / Text Extraction) ===== */
+async function openRouterOCR(imageBase64,promptText){
+  const keys=getActiveOrKeys();
+  if(!keys.length)throw new Error("No OpenRouter API key configured.");
+  const model=getModelCfg().or||DEFAULT_OR_MODEL;
+  let last;
+  for(let ki=0;ki<keys.length;ki++){
+    const key=keys[(orKeyIdx+ki)%keys.length];
+    try{
+      const body={
+        model,
+        messages:[
+          {role:"system",content:"Transcribe only the printed text exactly as written, in its original language. No descriptions, no markdown, no extra comments."},
+          {role:"user",content:[
+            {type:"text",text:promptText},
+            {type:"image_url",image_url:{url:"data:image/jpeg;base64,"+imageBase64}}
+          ]}
+        ]
+      };
+      const r=await fetch(OR_API,{
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "Authorization":"Bearer "+key,
+          "HTTP-Referer":"https://blindtool.reader",
+          "X-Title":"Blind Tool Reader"
+        },
+        body:JSON.stringify(body)
+      });
+      if(r.ok){
+        orKeyIdx=(orKeyIdx+ki)%keys.length;
+        const j=await r.json();
+        return clean(j.choices?.[0]?.message?.content||"")||"";
+      }
+      const t=await r.text();
+      last=new Error("OpenRouter "+r.status+": "+t.slice(0,180));
+    }catch(e){last=e}
+  }
+  throw last;
+}
+
+function busy(m){$("#res").hidden=false;$("#status").textContent=m;$("#out").textContent="";$("#acts").hidden=true;$("#tools").hidden=true;$("#res").scrollIntoView({behavior:"smooth"})}
+const prog=n=>{$("#barw").hidden=false;$("#bar").style.width=Math.min(100,Math.max(0,n))+"%"};
+function done(t){TEXT=t;$("#out").textContent=t;$("#status").textContent="Text ready. Tap Generate AI Audio to listen.";$("#barw").hidden=true;$("#acts").hidden=false;$("#tools").hidden=false;$("#out").focus()}
+function fail(e){const m=e&&e.message?e.message:"Something went wrong.";$("#status").textContent="Error: "+m;$("#barw").hidden=true;note("Error: "+m.slice(0,120))}
+async function ai(prompt,media,web){
+  busy("Working, please wait…");let k=0;const iv=setInterval(()=>{k=Math.min(90,k+4);prog(k)},500);
+  try{const t=await gem([...(media||[]),{text:prompt}],web);clearInterval(iv);prog(100);done(t);return t}
+  catch(e){clearInterval(iv);fail(e);return null}
+}
+
+/* ===== MEDIA HELPERS ===== */
+const b64=f=>new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.onerror=j;fr.readAsDataURL(f)});
+async function imgPart(f,max=1600){
+  const b=await createImageBitmap(f),m=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement("canvas");
+  c.width=Math.round(b.width*m);c.height=Math.round(b.height*m);c.getContext("2d").drawImage(b,0,0,c.width,c.height);
+  return{inlineData:{mimeType:"image/jpeg",data:c.toDataURL("image/jpeg",.85).split(",")[1]}};
+}
+async function imgs(files){
+  files=[...files].slice(0,12);if(!files.length)return;busy("Preparing photos…");
+  try{M=await Promise.all(files.map(f=>imgPart(f)))}catch(e){return fail({message:"This image could not be opened."})}
+  await ai(files.length>1
+    ?"The user uploaded several sequential images, likely a lesson or book pages. Read ALL of them in order as one continuous plain text, starting where the main text begins."
+    :"1. Check for written text in this image. 2. If there is text, read ONLY the text exactly, without describing the image. 3. If there is no text, describe the scene and people in detail in Urdu.",M);
+}
+$("#f-image").onchange=e=>imgs(e.target.files);
+$("#f-cam").onchange=e=>imgs(e.target.files);
+
+async function videoPart(f){
+  const mime=f.type||"video/mp4";
+  if(f.size<=15*1024*1024)return{inlineData:{mimeType:mime,data:await b64(f)}};
+  const keys=getActiveGemKeys();
+  if(!keys.length)throw new Error("Save a Gemini API key in ⋮ More Options first.");
+  const key=keys[0];
+  $("#status").textContent="Uploading the large video to Gemini…";
+  const st=await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files?key="+encodeURIComponent(key),{method:"POST",headers:{"X-Goog-Upload-Protocol":"resumable","X-Goog-Upload-Command":"start","X-Goog-Upload-Header-Content-Length":String(f.size),"X-Goog-Upload-Header-Content-Type":mime,"Content-Type":"application/json"},body:JSON.stringify({file:{display_name:f.name||"video"}})});
+  const up=st.headers.get("x-goog-upload-url");if(!st.ok||!up)throw new Error("Upload could not start ("+st.status+").");
+  const r=await fetch(up,{method:"POST",headers:{"X-Goog-Upload-Offset":"0","X-Goog-Upload-Command":"upload, finalize"},body:f});
+  if(!r.ok)throw new Error("Upload failed ("+r.status+").");
+  let file=(await r.json()).file;
+  for(let i=0;i<60&&file.state==="PROCESSING";i++){
+    $("#status").textContent="Gemini is processing the video…";await sleep(3000);
+    file=await (await fetch("https://generativelanguage.googleapis.com/v1beta/"+file.name+"?key="+encodeURIComponent(key))).json();
+  }
+  if(file.state!=="ACTIVE")throw new Error("Video processing failed.");
+  return{fileData:{mimeType:mime,fileUri:file.uri}};
+}
+
+function saveBlob(blob,name){
+  if(window.Android&&Android.saveBase64){
+    const fr=new FileReader();
+    fr.onload=()=>{
+      const r=String(Android.saveBase64(fr.result.split(",")[1],name,blob.type||"application/octet-stream"));
+      note(r.startsWith("ERROR")?r:"Saved: "+r);
+    };
+    fr.readAsDataURL(blob);return;
+  }
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();
+}
+function shareBlobNative(blob,name,title){
+  if(window.Android&&Android.shareBase64){
+    const fr=new FileReader();
+    fr.onload=()=>{
+      const r=String(Android.shareBase64(fr.result.split(",")[1],name,blob.type||"audio/wav"));
+      if(r.startsWith("ERROR"))note(r);
+    };
+    fr.readAsDataURL(blob);return;
+  }
+  const f=new File([blob],name,{type:blob.type||"audio/wav"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){
+    navigator.share({files:[f],title:title||"Blind Tool Audio"}).catch(()=>saveBlob(blob,name));
+  }else{
+    saveBlob(blob,name);
+    note("Sharing unavailable here; downloaded instead.");
+  }
+}
+
+$("#f-video").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $("#player").src=URL.createObjectURL(f);$("#vp").hidden=false;
+  if(f.size>300*1024*1024){busy("");return fail({message:"This video is larger than 300 MB. Please trim it and try again."})}
+  busy("Uploading the whole video with its sound…");
+  try{M=[await videoPart(f)]}catch(x){return fail(x)}
+  keepAliveStart("Analyzing video…");
+  await ai("Watch this entire video carefully from the very first second to the very last second, and listen closely to the full audio track. Do not skip or summarize away any scene. Give a rich, deeply detailed, chronological description in clear spoken Urdu tailored for a blind listener: first set the complete scene (indoor or outdoor location, layout, lighting, weather, time of day, and camera movement or angles). Then describe each scene step by step in time order: who is present, their approximate appearance, clothing colors and styles, posture, facial expressions, hand gestures, and every movement or action as it unfolds. Read aloud any visible on-screen text, signs, numbers, or captions verbatim. Transcribe or faithfully convey every spoken line in Urdu, identifying who is speaking, their emotion, tone, and pauses. Also describe background sounds, music mood, footsteps, traffic, laughter, or sudden noises. End with a concise, clear summary of the whole video and its main message.",M);
+  keepAliveStop();
+};
+
+/* ===== PDF (Smart OpenRouter OCR + Gemini Fallback + Progress Saving) ===== */
+const OCR="Transcribe only the text that is printed on this page, in the exact order it is written and in its original language. Do not describe the document, its colors, layout, format or condition. Do not add comments or titles of your own. If the page has no text, output nothing.";
+$("#f-pdf").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  pdfName=f.name||"document.pdf";
+  busy("Opening PDF…");
+  try{
+    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+    pt=pdf.numPages;pn=1;pieces={};M=[];$("#pdfc").hidden=false;pind();
+    await readRange(1,1);
+  }catch(x){fail({message:"This PDF could not be opened."})}
+  e.target.value="";
+};
+const pind=()=>$("#pind").textContent="Page "+pn+" / "+pt;
+
+async function readRange(a,b){
+  if(!pdf)return note("Upload a PDF first.");
+  if(isNaN(a)||isNaN(b)||a<1||b>pt||a>b)return note("Enter valid pages between 1 and "+pt+".");
+  const useOR=getActiveOrKeys().length>0;
+  keepAliveStart("Reading PDF pages "+a+" to "+b+"…");
+  busy("Reading pages via "+(useOR?"OpenRouter":"Gemini")+"…");
+  const out=[];
+  try{
+    for(let p=a;p<=b;p++){
+      pn=p;pind();prog(((p-a)/(b-a+1))*100);
+      const msg="Reading page "+p+" of "+b+" ("+(useOR?"OpenRouter":"Gemini")+")…";
+      $("#status").textContent=msg;
+      keepAliveStart(msg);
+      let t="";
+      for(let attempt=0;attempt<2;attempt++){
+        try{
+          const page=await pdf.getPage(p);
+          const tx=(await page.getTextContent()).items.map(i=>i.str).join(" ").replace(/\s+/g," ").trim();
+          if(tx.length>40&&!/[\u0600-\u06FF]/.test(tx)){
+            t=tx;
+          }else{
+            const vp=page.getViewport({scale:1.6});
+            const c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;
+            await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+            const imgB64=c.toDataURL("image/jpeg",.85).split(",")[1];
+            if(useOR){
+              try{t=await openRouterOCR(imgB64,OCR)}
+              catch(orErr){
+                if(getActiveGemKeys().length){
+                  note("OpenRouter failed, switching to Gemini…");
+                  t=await gem([{inlineData:{mimeType:"image/jpeg",data:imgB64}},{text:OCR}]);
+                }else throw orErr;
+              }
+            }else{
+              t=await gem([{inlineData:{mimeType:"image/jpeg",data:imgB64}},{text:OCR}]);
+            }
+          }
+          break;
+        }catch(pgErr){
+          if(attempt===1)throw pgErr;
+          await sleep(1200);
+        }
+      }
+      pieces[p]=clean(t);
+      if(pieces[p])out.push("Page "+p+". "+pieces[p]);
+      autoSavePDFProgress(); // Save immediately after every single page so backgrounding never loses progress
+    }
+    keepAliveStop();
+    done(out.join("\n\n")||"No text found on these pages.");
+  }catch(e){keepAliveStop();fail(e)}
+}
+$("#prev").onclick=()=>pn>1&&readRange(pn-1,pn-1);
+$("#next").onclick=()=>pn<pt&&readRange(pn+1,pn+1);
+$("#all").onclick=()=>readRange(1,pt);
+$("#jump").onclick=()=>{if(!pdf)return note("Upload a PDF first.");$("#jp").hidden=false;$("#ja").value=pn;$("#jb").value=pn;$("#ja").focus()};
+$("#jc").onclick=()=>$("#jp").hidden=true;
+$("#jgo").onclick=()=>{const a=parseInt($("#ja").value,10),b=parseInt($("#jb").value,10);$("#jp").hidden=true;readRange(a,b)};
+
+/* ===== SAVED PDF PROGRESS ===== */
+function savePDFProgress(silent){
+  const keys=Object.keys(pieces).map(Number).sort((a,b)=>a-b);
+  if(!keys.length){if(!silent)note("No read PDF pages to save yet.");return}
+  const list=lsGet("bt_saved_pdfs",[]);
+  const id=pdfName+"::"+pt;
+  const entry={id,name:pdfName,total:pt,lastPage:pn,readCount:keys.length,pieces,updated:new Date().toLocaleString()};
+  const idx=list.findIndex(x=>x.id===id);
+  if(idx>=0)list[idx]=entry;else list.unshift(entry);
+  lsSet("bt_saved_pdfs",list.slice(0,20));
+  if(!silent)note("Saved "+keys.length+" page(s) of "+pdfName+"!");
+}
+const autoSavePDFProgress=()=>savePDFProgress(true);
+$("#save-pdf-prog").onclick=()=>savePDFProgress(false);
+
+function renderSavedPDFs(){
+  const box=$("#saved-pdfs-list");box.textContent="";
+  const list=lsGet("bt_saved_pdfs",[]);
+  if(!list.length){box.innerHTML='<p style="color:#94a3b8;font-size:14px">No saved PDF readings yet.</p>';return}
+  list.forEach((item,idx)=>{
+    const d=document.createElement("div");d.className="saved-item";
+    const t=document.createElement("b");t.style.color="#f8fafc";t.textContent=item.name;
+    const m=document.createElement("div");m.className="meta";
+    m.textContent="Read "+item.readCount+" / "+item.total+" pages (Last: Page "+item.lastPage+") • "+item.updated;
+    const r=document.createElement("div");r.className="row";
+    const bLoad=document.createElement("button");bLoad.className="btn pri";bLoad.textContent="▶ Resume";
+    bLoad.onclick=()=>{
+      pieces=item.pieces||{};pdfName=item.name;pn=item.lastPage||1;pt=item.total||1;
+      const txt=Object.keys(pieces).map(Number).sort((a,b)=>a-b).map(k=>"Page "+k+". "+pieces[k]).join("\n\n");
+      closeMore();tab("pdf");$("#pdfc").hidden=false;pind();
+      done(txt||"No saved text.");
+      note("Loaded saved PDF text!");
+    };
+    const bExp=document.createElement("button");bExp.className="btn grn";bExp.textContent="💾 Export TXT";
+    bExp.onclick=()=>{
+      const txt=Object.keys(item.pieces||{}).map(Number).sort((a,b)=>a-b).map(k=>"Page "+k+". "+item.pieces[k]).join("\n\n");
+      saveBlob(new Blob([txt],{type:"text/plain"}),item.name.replace(/\.pdf$/i,"")+"_saved.txt");
+    };
+    const bDel=document.createElement("button");bDel.className="btn red";bDel.textContent="🗑";
+    bDel.style.flex="0 0 54px";
+    bDel.onclick=()=>{list.splice(idx,1);lsSet("bt_saved_pdfs",list);renderSavedPDFs()};
+    r.append(bLoad,bExp,bDel);d.append(t,m,r);box.append(d);
+  });
+}
+
+/* ===== INDEXEDDB AUDIO LIBRARY ===== */
+function openAudioDB(){
+  return new Promise((res,rej)=>{
+    const req=indexedDB.open("BlindToolAudioDB",1);
+    req.onupgradeneeded=e=>{
+      const db=e.target.result;
+      if(!db.objectStoreNames.contains("audios"))db.createObjectStore("audios",{keyPath:"id",autoIncrement:true});
+    };
+    req.onsuccess=e=>res(e.target.result);
+    req.onerror=e=>rej(e);
+  });
+}
+async function saveAudioToDB(blob,title){
+  try{
+    const db=await openAudioDB();
+    await new Promise((res,rej)=>{
+      const tx=db.transaction("audios","readwrite");
+      tx.objectStore("audios").add({title:title||"Blind Tool Audio",date:new Date().toLocaleString(),size:blob.size,blob});
+      tx.oncomplete=res;tx.onerror=rej;
+    });
+    note("Audio saved to Library!");
+  }catch(e){note("Could not save audio: "+e.message)}
+}
+async function renderSavedAudios(){
+  const box=$("#saved-audio-list");box.textContent="";
+  try{
+    const db=await openAudioDB();
+    const items=await new Promise((res,rej)=>{
+      const tx=db.transaction("audios","readonly");
+      const req=tx.objectStore("audios").getAll();
+      req.onsuccess=()=>res(req.result||[]);req.onerror=rej;
+    });
+    if(!items.length){box.innerHTML='<p style="color:#94a3b8;font-size:14px">No saved audio files yet.</p>';return}
+    items.reverse().forEach(it=>{
+      const d=document.createElement("div");d.className="saved-item";
+      const t=document.createElement("b");t.textContent=it.title;
+      const m=document.createElement("div");m.className="meta";
+      m.textContent=(it.size/1024/1024).toFixed(2)+" MB • "+it.date;
+      const r=document.createElement("div");r.className="row";
+      const bp=document.createElement("button");bp.className="btn pri";bp.textContent="▶ Play";
+      bp.onclick=()=>{
+        const url=URL.createObjectURL(it.blob);
+        closeMore();$("#res").hidden=false;$("#abox").hidden=false;
+        curBlob=it.blob;$("#aud").src=url;$("#alabel").textContent="Playing Saved: "+it.title;
+        $("#aud").play().catch(()=>{});setupMediaSession(it.title);
+      };
+      const bd=document.createElement("button");bd.className="btn grn";bd.textContent="💾";
+      bd.onclick=()=>saveBlob(it.blob,it.title.replace(/[^\w.-]/g,"_")+".wav");
+      const bs=document.createElement("button");bs.className="btn vio";bs.textContent="📤";
+      bs.onclick=()=>shareBlobNative(it.blob,it.title.replace(/[^\w.-]/g,"_")+".wav",it.title);
+      const bx=document.createElement("button");bx.className="btn red";bx.textContent="🗑";
+      bx.onclick=async()=>{
+        const tx=db.transaction("audios","readwrite");
+        tx.objectStore("audios").delete(it.id);
+        tx.oncomplete=renderSavedAudios;
+      };
+      r.append(bp,bd,bs,bx);d.append(t,m,r);box.append(d);
+    });
+  }catch(e){box.innerHTML='<p style="color:#94a3b8;font-size:14px">Audio library unavailable.</p>'}
+}
+
+/* ===== COPILOT TOOLS ===== */
+const T=[
+{m:"u",l:"Summarize Content",p:"Extract the key takeaways of the text below as clear plain sentences."},
+{m:"u",l:"Extract Contacts & Info",p:"From the text below list phone numbers, emails, addresses, links and dates as simple plain lines. If there are none, say so politely."},
+{m:"u",l:"Fix Text Grammar",p:"Correct grammar, spelling and punctuation in the text below. Output only the corrected text."},
+{m:"u",l:"Grade 2 Braille Explainer",p:"Explain in simple words how the first sentence of the text below is written in Grade 2 braille: which contractions are used and the dot numbers of each cell."},
+{m:"image",img:1,l:"Check for Hazards",p:"You are a mobility assistant. Describe the layout in front of the user and name every hazard, obstacle and drop-off, nearest first."},
+{m:"image",img:1,l:"Read Product / Receipt",p:"Read this product or receipt: name, brand, price, items, total, dates and warnings, exactly as printed."},
+{m:"image",img:1,l:"Color & Style Check",p:"Describe the colors and patterns, and whether the outfit or items match, so a blind person can judge the style."},
+{m:"image",img:1,l:"Spatial Object Finder",p:"List every object you can see with its position like a clock face from the viewer (12 o'clock is straight ahead) and rough distance."},
+{m:"image",img:1,l:"Medicine Dosage Safeguard",p:"Read this medicine label carefully: name, strength, dosage instructions, warnings and expiry date, exactly as printed. Never guess anything not clearly visible; say what is unreadable and advise confirming with a pharmacist."},
+{m:"image",img:1,l:"Cultural & Signboard Decoder",p:"Read every signboard, banner and piece of writing, translate it if needed, and explain any cultural or local meaning."},
+{m:"image video",img:1,l:"Tactile Walkthrough",p:"Describe this scene as a slow walkthrough: what a person would hear, feel underfoot and touch, in order."},
+{m:"video",img:1,l:"Ambient Soundscape Designer",p:"Describe the sounds in each moment of this video, in order, as a soundscape."},
+{m:"video",img:1,l:"Add Caption for WhatsApp",p:"Write one short, friendly caption for sharing this video on WhatsApp, without hashtags."},
+{m:"pdf",l:"Study Guide & Key Terms",p:"Make a study guide from the text below: the main ideas in order, then the key terms each with a one-line meaning."},
+{m:"pdf",l:"Read PDF from Start",go:1}];
+T.forEach(t=>{const b=document.createElement("button");b.className="btn";b.textContent="✨ "+t.l;b.onclick=()=>t.go?readStart():runTool(t);t.b=b;$("#tgrid").append(b)});
+function tools(){T.forEach(t=>t.b.hidden=!(t.m==="u"||t.m.split(" ").includes(mode)))}tools();
+function runTool(t){if(t.img){if(!M.length)return note("Upload a photo or video first.");return ai(t.p,M)}if(!TEXT)return note("Nothing to work on yet.");return ai(t.p+"\n\nText:\n"+TEXT.slice(0,60000))}
+function readStart(){const t=Object.keys(pieces).map(Number).sort((a,b)=>a-b).map(k=>"Page "+k+". "+pieces[k]).join("\n\n");if(!t)return note("Read some pages first.");done(t);gen()}
+$("#tgo").onclick=()=>{if(!TEXT)return note("Nothing to translate yet.");ai("Translate the text below into "+$("#tl").value+". Return only the translation.\n\nText:\n"+TEXT.slice(0,60000))};
+
+/* ===== QUESTIONS & MIC ===== */
+function chat(w,t){const d=document.createElement("div");d.className="msg";d.textContent=w+": "+t;$("#chat").append(d)}
+async function followUp(){
+  const q=$("#q").value.trim();if(!q)return;$("#q").value="";chat("You",q);
+  const r=await ai("Context from the user's media: \""+TEXT.slice(0,30000)+"\"\nThe user asks: "+q+"\nIf the question is about a specific novel, drama, film or current event, search the web and answer from what you find. Do not guess.",M,true);
+  if(r)chat("Copilot",r);
+}
+$("#ask").onclick=followUp;
+$("#q").onkeydown=e=>{if(e.key==="Enter")followUp()};
+$("#mic").onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return note("Voice input is not supported here.");
+  const r=new SR();r.lang="ur-PK";
+  r.onstart=()=>{$("#mic").textContent="⏺"};
+  r.onend=()=>{$("#mic").textContent="🎤"};
+  r.onresult=ev=>{$("#q").value=ev.results[0][0].transcript;followUp()};
+  r.onerror=()=>note("No speech detected.");
+  r.start();
+};
+$("#copy").onclick=()=>{
+  const ok=()=>note("Text copied.");
+  if(navigator.clipboard)navigator.clipboard.writeText(TEXT).then(ok,()=>note("Could not copy."));
+  else{const t=document.createElement("textarea");t.value=TEXT;document.body.append(t);t.select();try{document.execCommand("copy");ok()}catch(e){note("Could not copy.")}t.remove()}
+};
+$("#savet").onclick=()=>TEXT?saveBlob(new Blob([TEXT],{type:"text/plain"}),"blind_tool_text.txt"):note("No text yet.");
+$("#share").onclick=()=>window.Android&&Android.shareText?Android.shareText(TEXT):navigator.share?navigator.share({title:"Blind Tool Reader",text:TEXT}).catch(()=>{}):note("Sharing is not supported here.");
+
+/* ===== GEMINI TTS AUDIO + MERGE ALL PARTS INTO ONE WAV ===== */
+function chunks(text,max=420){
+  const ss=text.match(/[^.!?\u06D4\u061F\n]+[.!?\u06D4\u061F\n]*/g)||[text],out=[];let cur="";
+  for(const r of ss){
+    const s=r.trim();if(!s)continue;
+    if(s.length>max){if(cur){out.push(cur);cur=""}for(let i=0;i<s.length;i+=max)out.push(s.slice(i,i+max))}
+    else if((cur.length+1+s.length)>max){out.push(cur);cur=s}
+    else cur=cur?cur+" "+s:s;
+  }
+  if(cur)out.push(cur);return out;
+}
+async function ttsChunk(text,voice){
+  const keys=getActiveGemKeys();
+  if(!keys.length)throw new Error("Save a Gemini API key in ⋮ More Options first.");
+  const sel=getModelCfg().tts;
+  const models=[sel,...DEFAULT_TTS_MODELS.filter(m=>m!==sel)];
+  let lastErr;
+  for(let ki=0;ki<keys.length;ki++){
+    const key=keys[(gemKeyIdx+ki)%keys.length];
+    for(const m of models){
+      let d=1200;
+      for(let i=0;i<3;i++){
+        try{
+          const r=await fetch(API+m+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}})});
+          if(!r.ok){
+            lastErr=new Error("TTS "+r.status+" ("+m+")");
+            if(r.status===404||r.status===400)break;
+            if(r.status===401||r.status===403||r.status===429){i=3;break}
+            await sleep(d*(i+1));continue;
+          }
+          const j=await r.json(),p=(j.candidates?.[0]?.content?.parts||[]).find(x=>x.inlineData);
+          if(!p)throw new Error("No audio returned.");
+          gemKeyIdx=(gemKeyIdx+ki)%keys.length;
+          const bin=atob(p.inlineData.data),b=new Uint8Array(bin.length);
+          for(let k=0;k<bin.length;k++)b[k]=bin.charCodeAt(k);
+          return stripWavHeader(b);
+        }catch(e){lastErr=e;await sleep(d);d*=2}
+      }
+      if(lastErr&&/401|403|429/.test(lastErr.message))break;
+    }
+  }
+  throw lastErr||new Error("All voice models failed. Check your key and connection.");
+}
+function stripWavHeader(b){
+  let pcm=b;
+  if(b.length>44&&b[0]===82&&b[1]===73&&b[2]===70&&b[3]===70){
+    const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    let offset=12;
+    let found=false;
+    while(offset+8<=b.length){
+      const id=String.fromCharCode(b[offset],b[offset+1],b[offset+2],b[offset+3]);
+      const sz=dv.getUint32(offset+4,true);
+      if(id==="data"){
+        const start=offset+8;
+        const end=Math.min(b.length,sz>0?start+sz:b.length);
+        pcm=b.slice(start,end);
+        found=true;
+        break;
+      }
+      offset+=8+sz+(sz%2);
+    }
+    if(!found)pcm=b.slice(44);
+  }
+  // Ensure strict 2-byte (16-bit Int16) alignment so samples never shift into scary distortion
+  const alignedLen=pcm.length-(pcm.length%2);
+  if(alignedLen!==pcm.length)pcm=pcm.slice(0,alignedLen);
+  // Apply tiny 10ms fade-in & fade-out (240 samples @ 24kHz) to eliminate clicks, pops, and sound effects between chunks
+  if(pcm.length>=960){
+    const out=new Uint8Array(pcm.length);out.set(pcm);
+    const dv=new DataView(out.buffer);
+    const totalSamples=out.length/2;
+    const fade=Math.min(240,Math.floor(totalSamples/8));
+    for(let i=0;i<fade;i++){
+      const g=i/fade;
+      dv.setInt16(i*2,Math.round(dv.getInt16(i*2,true)*g),true);
+      const tail=(totalSamples-1-i)*2;
+      dv.setInt16(tail,Math.round(dv.getInt16(tail,true)*g),true);
+    }
+    return out;
+  }
+  return pcm;
+}
+function wav(pcm,rate=24000){
+  const buf=new ArrayBuffer(44+pcm.length),v=new DataView(buf),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+pcm.length,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,pcm.length,true);
+  new Uint8Array(buf,44).set(pcm);return new Blob([buf],{type:"audio/wav"});
+}
+function buildMergedWav(){
+  const ready=parts.filter(p=>p.s==="ready"&&p.pcm&&p.pcm.length);
+  if(!ready.length)return null;
+  if(ready.length===1)return ready[0].blob;
+  const total=ready.reduce((a,p)=>a+p.pcm.length,0);
+  const merged=new Uint8Array(total);
+  let off=0;
+  ready.forEach(p=>{merged.set(p.pcm,off);off+=p.pcm.length});
+  return wav(merged,24000);
+}
+function updateAudioActionBtns(){
+  const readyCount=parts.filter(p=>p.s==="ready").length;
+  $("#saveAll").disabled=readyCount===0;
+  $("#shareAll").disabled=readyCount===0;
+  $("#saveLibA").disabled=readyCount===0;
+  if(readyCount>1){
+    $("#saveAll").textContent="💾 Download Full Audio ("+readyCount+" parts)";
+  }else{
+    $("#saveAll").textContent="💾 Download Full Audio";
+  }
+}
+function plist(){
+  $("#parts").hidden=parts.length<=1;
+  updateAudioActionBtns();
+  if(parts.length<=1)return;
+  const ok=parts.filter(p=>p.s==="ready").length,bad=parts.filter(p=>p.s==="failed").length;
+  $("#psum").textContent=ok+"/"+parts.length+" ready"+(bad?" ("+bad+" failed)":"");
+  $("#retry").hidden=!bad;
+  const l=$("#plist");l.textContent="";
+  parts.forEach((p,i)=>{
+    const d=document.createElement("div");d.className="part"+(i===ai0?" act":"");
+    const s=document.createElement("span");s.textContent="Part "+(i+1)+" — "+p.s;d.append(s);
+    if(p.s==="ready"){
+      const b=document.createElement("button");b.className="btn pri";b.textContent="▶ Play";
+      b.onclick=()=>pick(i);d.append(b);
+    }
+    l.append(d);
+  });
+}
+function pick(i){
+  const p=parts[i];if(!p||!p.blob)return;
+  ai0=i;curBlob=p.blob;
+  const a=$("#aud");a.src=p.url;a.playbackRate=+$("#speed").value;
+  $("#alabel").textContent="Playing Part "+(i+1)+" of "+parts.length;
+  $("#bg-info").textContent="Part "+(i+1)+" of "+parts.length;
+  setupMediaSession((pdfName&&mode==="pdf"?pdfName+" - ":"")+"Part "+(i+1));
+  plist();
+  a.play().catch(()=>note("Tap PLAY AUDIO to listen."));
+}
+async function synth(i,voice){
+  const p=parts[i];p.s="generating";plist();
+  try{
+    const seg=new Array(p.c.length);
+    for(let s=0;s<p.c.length;s+=3){
+      while(paused)await sleep(250);
+      await Promise.all(p.c.slice(s,s+3).map(async(t,k)=>{seg[s+k]=await ttsChunk(t,voice)}));
+    }
+    const tot=seg.reduce((a,x)=>a+x.length,0),m=new Uint8Array(tot);let o=0;
+    seg.forEach(x=>{m.set(x,o);o+=x.length});
+    if(p.url)URL.revokeObjectURL(p.url);
+    p.pcm=m;p.blob=wav(m);p.url=URL.createObjectURL(p.blob);p.s="ready";
+    if(i===0||!curBlob)pick(i);
+  }catch(e){p.s="failed";p.err=e.message;$("#status").textContent="Audio error: "+e.message}
+  plist();
+}
+async function gen(){
+  if(!TEXT.trim())return note("No text available to read.");
+  if(!getActiveGemKeys().length)return note("Save a Gemini API key in ⋮ More Options first.");
+  parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));
+  parts=[];curBlob=null;ai0=0;paused=false;
+  const cs=chunks(clean(TEXT));
+  if(!cs.length)return note("Nothing readable in this text.");
+  parts.push({c:cs.slice(0,3),s:"queued"});
+  for(let i=3;i<cs.length;i+=9)parts.push({c:cs.slice(i,i+9),s:"queued"});
+  keepAliveStart("Generating audio ("+parts.length+" part"+(parts.length>1?"s":"")+")…");
+  $("#abox").hidden=false;$("#tpause").hidden=parts.length<2;$("#tpause").textContent="⏸ Pause TTS";
+  plist();
+  $("#aud").onended=()=>{const n=ai0+1;if(n<parts.length&&parts[n].s==="ready")pick(n)};
+  const voice=$("#voice").value;
+  for(let i=0;i<parts.length;i++){
+    $("#status").textContent=parts.length>1?"Generating audio part "+(i+1)+" of "+parts.length+"…":"Generating audio…";
+    prog((i/parts.length)*100);
+    await synth(i,voice);
+  }
+  $("#barw").hidden=true;$("#tpause").hidden=true;
+  if($("#aud").paused)keepAliveStop();
+  const ok=parts.filter(p=>p.s==="ready").length;
+  $("#status").textContent=ok===parts.length
+    ?"Audio ready ("+ok+" part"+(ok>1?"s":"")+"). Tap Download Full Audio to save all as one file."
+    :ok?ok+"/"+parts.length+" parts ready. Tap Retry Failed Parts."
+    :"Audio failed. Check your Gemini key and connection.";
+  updateAudioActionBtns();
+}
+$("#gen").onclick=gen;
+$("#tpause").onclick=()=>{paused=!paused;$("#tpause").textContent=paused?"▶ Resume TTS":"⏸ Pause TTS"};
+$("#retry").onclick=async()=>{
+  const v=$("#voice").value;
+  for(let i=0;i<parts.length;i++)if(parts[i].s==="failed"){$("#status").textContent="Retrying part "+(i+1)+"…";await synth(i,v)}
+  $("#status").textContent="Retry complete.";updateAudioActionBtns();
+};
+$("#play").onclick=()=>{const a=$("#aud");a.playbackRate=+$("#speed").value;a.play().catch(()=>note("Generate the audio first."))};
+$("#speed").onchange=()=>{$("#aud").playbackRate=+$("#speed").value;note("Speed "+$("#speed").value+"x")};
+
+$("#save").onclick=()=>curBlob?saveBlob(curBlob,"blind_tool_part_"+(ai0+1)+".wav"):note("No audio yet.");
+$("#saveAll").onclick=()=>{
+  const merged=buildMergedWav();
+  if(!merged)return note("Generate audio first.");
+  saveBlob(merged,"blind_tool_full_audio.wav");
+  note("Downloading complete merged audio!");
+};
+$("#shareAll").onclick=()=>{
+  const merged=buildMergedWav()||curBlob;
+  if(!merged)return note("No audio yet.");
+  shareBlobNative(merged,"blind_tool_full_audio.wav","Blind Tool Reader Audio");
+};
+$("#saveLibA").onclick=async()=>{
+  const merged=buildMergedWav()||curBlob;
+  if(!merged)return note("No audio yet.");
+  const title=(mode==="pdf"?pdfName.replace(/\.pdf$/i,""):"Audio")+" "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  await saveAudioToDB(merged,title);
+};
+
+/* Init */
+updateRouteStatus();
+</script>
+</body>
+</html>
