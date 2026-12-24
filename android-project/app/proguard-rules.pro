@@ -1,0 +1,1 @@
+-keepclassmembers class com.blindtool.reader.MainActivity$WebAppInterface { @android.webkit.JavascriptInterface <methods>; }
