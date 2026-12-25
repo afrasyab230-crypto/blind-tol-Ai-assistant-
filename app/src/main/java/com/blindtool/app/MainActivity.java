@@ -1,4 +1,4 @@
-package com.radiopakistan.blindtool;
+package com.blindtool.app;
 
 import android.Manifest;
 import android.app.Activity;
