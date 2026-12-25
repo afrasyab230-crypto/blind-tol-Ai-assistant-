@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> chooser;
     private static final int PICK = 1;
+    private volatile boolean away = false;
     private OutputStream cur;
     private Uri curUri;
     private String curMime = "application/octet-stream";
@@ -100,12 +101,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        away = true;
         web.resumeTimers();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        away = false;
         web.resumeTimers();
     }
 
@@ -194,6 +197,11 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 public void run() { moveTaskToBack(true); }
             });
+        }
+
+        @JavascriptInterface
+        public boolean isBackground() {
+            return away;
         }
 
         @JavascriptInterface

@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#020617">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Roboto:wght@400;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <style>
 :root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
@@ -76,7 +77,7 @@ h3{color:#93c5fd;margin:18px 0 6px}.btn:active{transform:scale(.97)}
 <label style="display:flex;gap:10px;align-items:center;margin:12px 0"><input type="checkbox" id="useor" style="width:26px;height:26px"> Use OpenRouter for text tasks</label>
 <button class="btn pri" id="savem" style="width:100%">Save Settings</button>
 <h3>About &amp; Feedback</h3>
-<p><b>Blind Tool</b> — Created by Radio Pakistan<br>Package name: com.blindtool.app · Version 1.2</p>
+<p><b>Blind Tool</b> — Created by Radio Pakistan<br>Package name: com.blindtool.app · Version 1.3</p>
 <div class="row"><button class="btn grn" id="about">ℹ About &amp; Feedback</button><button class="btn grn" id="howto">❓ How to use this app</button></div>
 </section>
 <section class="sec card" id="c-intro">
@@ -108,6 +109,7 @@ h3{color:#93c5fd;margin:18px 0 6px}.btn:active{transform:scale(.97)}
 <div class="row"><button class="btn" id="prev">◀ Previous Page</button><b id="pind" style="text-align:center;color:#60a5fa">Page 1 / 1</b><button class="btn pri" id="next">Next Page ▶</button></div>
 <div class="row"><button class="btn vio" id="jump">Jump to Page</button><button class="btn" id="all">📚 Read All Pages</button></div>
 <div class="row"><button class="btn grn" id="cont" hidden>▶ Continue</button><button class="btn" id="savep">💾 Save Progress</button></div>
+<div class="row"><button class="btn vio" id="savepdf">📄 Save Read Pages as PDF</button><button class="btn" id="savetxt">📝 Save Read Text</button></div>
 <div id="jp" hidden class="card" style="margin:8px 0"><label class="l" for="ja">Starting page number</label><input type="number" id="ja" min="1"><label class="l" for="jb">Ending page number</label><input type="number" id="jb" min="1"><div class="row"><button class="btn" id="jc">Cancel</button><button class="btn vio" id="jgo">Process</button></div></div>
 </div>
 <div id="vp" hidden><video id="player" controls playsinline></video></div>
@@ -140,7 +142,7 @@ h3{color:#93c5fd;margin:18px 0 6px}.btn:active{transform:scale(.97)}
 <script>
 window.addEventListener('error',e=>{try{note('Script error: '+e.message)}catch(_){}});window.addEventListener('unhandledrejection',e=>{try{note('Error: '+(e.reason&&e.reason.message||e.reason))}catch(_){}});
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const SYS="You are an assistant for a blind user. Reply in the language the user writes in. When working on a given text, file or image, reply in that text's language; if there is none (a photo without writing, or a video), reply in Urdu. Use plain spoken sentences only: no markdown, no asterisks, no hashes, no bullet marks, no tables. Never guess who a real person is from their face. Say honestly when something is unclear.";
+const SYS="You are the voice of Blind Tool, a warm and patient assistant for blind users, created by Radio Pakistan. Talk like a kind, thoughtful person, never like a machine: natural spoken sentences, a gentle tone, no lists, no markdown, no asterisks, no hashes, no tables. Reply in the language the user writes in. When working on a given text, file or image, reply in that text's language; if there is none (a photo without writing, or a video), reply in Urdu. Stay on the app's purpose: documents, photos, videos, audio, learning, and research on what the user is working on. If the user asks something clearly unrelated to that, do not answer it. Say in one or two calm but firm sentences that this is outside what you help with here and that they should look it up themselves. Never be rude or sarcastic. When the user asks you to research or look something up, search the web and give a real, accurate, well-organised answer that truly answers the question, saying what is certain and what is disputed. Never invent facts and never guess who a real person is from a face. Say honestly when something is unclear.";
 const API="https://generativelanguage.googleapis.com/v1beta/models/";
 const MODELS=["gemini-4-hydrogen","gemini-2.5-flash-preview-09-2025"],TTS=["gemini-3.8-flash-tts","gemini-2.5-flash-preview-tts"];
 let mode="intro",M=[],TEXT="",pdf=null,pn=1,pt=1,pieces={},parts=[],ai0=0,paused=false,curBlob=null,listening=false;
@@ -149,7 +151,7 @@ const clean=t=>(t||"").replace(/[*#_`~]/g,"").replace(/[\u200B-\u200D\uFEFF]/g,"
 
 /* settings */
 const WA="923457062350",PKG="com.blindtool.app";
-let CFG={gk:[],ok:[],or:"",om:"openrouter/auto",useOr:true,gm:"",gt:"",gl:[],tl:[],ol:[],mt:0},kidx=0,okidx=0,BG=false,resWas=false,pf=false,fullBlob=null,fullUrl=null,curPk="";
+let CFG={gk:[],ok:[],or:"",om:"openrouter/auto",useOr:true,gm:"",gt:"",gl:[],tl:[],ol:[],mt:0},kidx=0,okidx=0,BG=false,resWas=false,pf=false,fullBlob=null,fullUrl=null,curPk="",pdfBytes=null;
 const saveCfg=()=>{try{localStorage.setItem("bt_cfg",JSON.stringify(CFG));localStorage.removeItem("bt_key")}catch(e){note("Could not save settings.")}};
 try{CFG={...CFG,...JSON.parse(localStorage.getItem("bt_cfg")||"{}")};const old=localStorage.getItem("bt_key");if(old&&!CFG.gk.includes(old))CFG.gk.push(old);if(CFG.or){if(!CFG.ok.includes(CFG.or))CFG.ok.push(CFG.or);CFG.or=""}saveCfg()}catch(e){}
 function klist(el,arr,name){
@@ -172,8 +174,11 @@ const wa=t=>openUrl("https://wa.me/"+WA+"?text="+encodeURIComponent(t));
 $("#about").onclick=()=>wa("Hello! I am using the Blind Tool app (created by Radio Pakistan, package "+PKG+"). I would like to share feedback or ask a question: ");
 $("#howto").onclick=()=>wa("Hello! I need help with how to use the Blind Tool app. My question: ");
 renderKeys();
-$("#bgbtn").onclick=()=>{if(window.Android&&Android.startBackground){Android.startBackground();BG=true;note("Working in the background. You will get a notification when it is ready.");setTimeout(()=>Android.goHome(),700)}else note("Background mode works in the installed Android app. Keep this page open.")};
-function bgDone(m){if(BG&&window.Android){Android.showNotice("Blind Tool",m);Android.stopBackground();BG=false}}
+let tasks=0;
+const away=()=>!!(window.Android&&Android.isBackground&&Android.isBackground());
+function taskStart(){tasks++;if(tasks===1&&window.Android&&Android.startBackground)Android.startBackground()}
+function taskEnd(m){tasks=Math.max(0,tasks-1);if(m&&window.Android&&Android.showNotice&&(away()||BG))Android.showNotice("Blind Tool",m);if(tasks===0){BG=false;if(window.Android&&Android.stopBackground)Android.stopBackground()}}
+$("#bgbtn").onclick=()=>{if(!(window.Android&&Android.goHome))return note("Background mode works in the installed Android app. Keep this page open.");if(!tasks)return note("Nothing is running right now. Start reading or audio first.");BG=true;note("Working in the background. You will get a notification when it is ready.");setTimeout(()=>Android.goHome(),700)};
 
 /* tabs */
 function tab(id){mode=id;$$(".sec").forEach(s=>s.hidden=s.id!=="c-"+id);$$("nav button").forEach(b=>b.classList.toggle("on",b.id==="t-"+id));
@@ -249,9 +254,9 @@ async function gem(parts,web){
 function busy(m){$("#res").hidden=false;$("#status").textContent=m;$("#out").textContent="";$("#acts").hidden=true;$("#tools").hidden=true;$("#res").scrollIntoView({behavior:"smooth"})}
 const prog=n=>{$("#barw").hidden=false;$("#bar").style.width=n+"%"};
 function done(t){TEXT=t;$("#out").textContent=t;$("#status").textContent="Text ready. Tap Generate AI Audio to listen.";$("#barw").hidden=true;$("#acts").hidden=false;$("#tools").hidden=false;$("#out").focus()}
-function fail(e){const m=e&&e.message?e.message:"Something went wrong.";$("#status").textContent="Error: "+m;$("#barw").hidden=true;note("Error: "+m.slice(0,120));bgDone("Stopped: "+m.slice(0,80))}
-async function ai(prompt,media,web){busy("Working, please wait…");let k=0;const iv=setInterval(()=>{k=Math.min(90,k+4);prog(k)},500);
-  try{const t=await gem([...(media||[]),{text:prompt}],web);clearInterval(iv);prog(100);done(t);return t}catch(e){clearInterval(iv);fail(e);return null}}
+function fail(e){const m=e&&e.message?e.message:"Something went wrong.";$("#status").textContent="Error: "+m;$("#barw").hidden=true;note("Error: "+m.slice(0,120))}
+async function ai(prompt,media,web){busy("Working, please wait…");taskStart();let k=0;const iv=setInterval(()=>{k=Math.min(90,k+4);prog(k)},500);
+  try{const t=await gem([...(media||[]),{text:prompt}],web);clearInterval(iv);prog(100);done(t);return t}catch(e){clearInterval(iv);fail(e);return null}finally{taskEnd("Your result is ready.")}}
 
 /* media */
 const b64=f=>new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.onerror=j;fr.readAsDataURL(f)});
@@ -296,18 +301,25 @@ $("#f-pdf").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;busy("Opening PDF…");curPk="bt_pdf_"+f.name+"_"+f.size;
   try{
     pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;pt=pdf.numPages;pn=1;pieces={};M=[];$("#pdfc").hidden=false;
+    const ab=await f.arrayBuffer();pdfBytes=ab.slice(0);pdf=await pdfjsLib.getDocument({data:new Uint8Array(ab)}).promise;pt=pdf.numPages;pn=1;pieces={};M=[];$("#pdfc").hidden=false;
     let sv=null;try{sv=JSON.parse(localStorage.getItem(curPk)||"null")}catch(x){}
     if(sv&&sv.page>0){pieces=sv.pieces||{};pn=Math.min(sv.page,pt);pind();$("#cont").hidden=false;busy("Saved progress found.");$("#out").textContent="You have already read "+Object.keys(pieces).length+" page(s) of this PDF. The last page was "+pn+" of "+pt+".\nTap Continue to read the next page, or use Previous Page, Jump to Page or Read All Pages.";$("#status").textContent="Tap Continue to read on."}
     else{$("#cont").hidden=true;pind();await readRange(1,1)}
   }catch(x){fail({message:"This PDF could not be opened."})}e.target.value=""};
+const readPages=()=>Object.keys(pieces).map(Number).filter(n=>pieces[n]).sort((a,b)=>a-b);
+$("#savepdf").onclick=async()=>{
+  const ps=readPages();if(!pdfBytes||!ps.length)return note("Read some pages first.");
+  if(typeof PDFLib==="undefined")return note("The PDF tool did not load. Check your internet connection.");
+  try{const src=await PDFLib.PDFDocument.load(pdfBytes),out=await PDFLib.PDFDocument.create(),cp=await out.copyPages(src,ps.map(n=>n-1));cp.forEach(x=>out.addPage(x));
+    await saveBlob(new Blob([await out.save()],{type:"application/pdf"}),"blind_tool_pages_"+ps[0]+"_to_"+ps[ps.length-1]+".pdf",false)}catch(e){note("Could not save the PDF: "+e.message)}};
+$("#savetxt").onclick=()=>{const ps=readPages();if(!ps.length)return note("Read some pages first.");saveBlob(new Blob([ps.map(n=>"Page "+n+". "+pieces[n]).join("\n\n")],{type:"text/plain"}),"blind_tool_read_text.txt",false)};
 $("#cont").onclick=()=>pn<pt?readRange(pn+1,pn+1):note("You have reached the last page.");
 $("#savep").onclick=()=>{if(!pdf)return note("Upload a PDF first.");savePdf();note("Progress saved up to page "+pn+".")};
 const pind=()=>$("#pind").textContent="Page "+pn+" / "+pt;
 async function readRange(a,b){
   if(!pdf)return note("Upload a PDF first.");
   if(isNaN(a)||isNaN(b)||a<1||b>pt||a>b)return note("Enter valid pages between 1 and "+pt+" (start before end).");
-  busy("Reading pages…");const out=[];
+  busy("Reading pages…");taskStart();const out=[];
   try{
     for(let p=a;p<=b;p++){
       pn=p;pind();prog((p-a)/(b-a+1)*100);$("#status").textContent="Reading page "+p+" of "+b+"…";
@@ -317,8 +329,8 @@ async function readRange(a,b){
       else{const vp=page.getViewport({scale:Math.min(1.6,1400/page.getViewport({scale:1}).width)}),c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
         t=await gem([{inlineData:{mimeType:"image/jpeg",data:c.toDataURL("image/jpeg",.85).split(",")[1]}},{text:OCR}])}
       pieces[p]=clean(t);savePdf();if(pieces[p])out.push("Page "+p+". "+pieces[p])}
-    done(out.join("\n\n")||"No text found on these pages.");$("#cont").hidden=false;if($("#autogen").checked)gen();else bgDone("PDF reading is finished.")
-  }catch(e){fail(e)}}
+    done(out.join("\n\n")||"No text found on these pages.");$("#cont").hidden=false;if($("#autogen").checked)gen()
+  }catch(e){fail(e)}finally{taskEnd("PDF reading is finished.")}}
 $("#prev").onclick=()=>pn>1&&readRange(pn-1,pn-1);$("#next").onclick=()=>pn<pt&&readRange(pn+1,pn+1);$("#all").onclick=()=>readRange(1,pt);
 $("#jump").onclick=()=>{if(!pdf)return note("Upload a PDF first.");$("#jp").hidden=false;$("#ja").value=pn;$("#jb").value=pn;$("#ja").focus()};
 $("#jc").onclick=()=>$("#jp").hidden=true;
@@ -351,7 +363,7 @@ $("#tgo").onclick=()=>{if(!TEXT)return note("Nothing to translate yet.");ai("Tra
 function chat(w,t){const d=document.createElement("div");d.className="msg";d.textContent=w+": "+t;$("#chat").append(d)}
 async function followUp(){
   const q=$("#q").value.trim();if(!q)return;$("#q").value="";chat("You",q);
-  const r=await ai("Context from the user's media: \""+TEXT.slice(0,30000)+"\"\nThe user asks: "+q+"\nIf the question is about a specific novel, drama, film or current event, search the web and answer from what you find. Do not guess.",M,true);
+  const r=await ai("Context from the user's media: \""+TEXT.slice(0,30000)+"\"\nThe user asks: "+q+"\nUse the web to research whenever the question needs facts or the user asks you to look something up, and give a complete, honest answer. If it has nothing to do with this app's work, follow your off-topic rule.",M,true);
   if(r)chat("Copilot",r)}
 $("#ask").onclick=followUp;$("#q").onkeydown=e=>{if(e.key==="Enter")followUp()};
 $("#mic").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return note("Voice input is not supported here.");
@@ -413,7 +425,7 @@ async function gen(){
   if(!TEXT.trim())return note("No text available to read.");
   parts.forEach(p=>p.url&&URL.revokeObjectURL(p.url));parts=[];curBlob=null;fullBlob=null;pf=false;ai0=0;paused=false;
   $("#save").textContent="💾 Save Audio";$("#shareA").textContent="📤 Share Audio";
-  const cs=chunks(clean(TEXT));if(!cs.length)return note("Nothing readable in this text.");
+  const cs=chunks(clean(TEXT));if(!cs.length)return note("Nothing readable in this text.");taskStart();
   parts.push({c:cs.slice(0,3),s:"queued"});for(let i=3;i<cs.length;i+=9)parts.push({c:cs.slice(i,i+9),s:"queued"});
   $("#abox").hidden=false;$("#tpause").hidden=parts.length<2;$("#tpause").textContent="⏸ Pause TTS";plist();
   $("#aud").onended=()=>{const n=ai0+1;if(!pf&&n<parts.length&&parts[n].s==="ready")pick(n)};
@@ -422,7 +434,7 @@ async function gen(){
   $("#barw").hidden=true;$("#tpause").hidden=true;merge();
   const ok=parts.filter(p=>p.s==="ready").length;
   $("#status").textContent=ok===parts.length?"Audio ready"+(ok>1?" and merged into one file.":"."):ok?ok+"/"+parts.length+" parts ready. Tap Retry Failed Parts.":"Audio failed. Check your keys and try again.";
-  bgDone(ok===parts.length?"Your audio is ready.":"Audio finished, but some parts failed.")}
+  taskEnd(ok===parts.length?"Your audio is ready.":"Audio finished, but some parts failed.")}
 $("#gen").onclick=gen;
 $("#tpause").onclick=()=>{paused=!paused;$("#tpause").textContent=paused?"▶ Resume TTS":"⏸ Pause TTS"};
 $("#retry").onclick=async()=>{const v=$("#voice").value;for(let i=0;i<parts.length;i++)if(parts[i].s==="failed"){$("#status").textContent="Retrying part "+(i+1)+"…";await synth(i,v)}merge();$("#status").textContent="Retry complete."};
