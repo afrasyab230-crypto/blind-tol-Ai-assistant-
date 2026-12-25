@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#020617">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="manifest.json">
+    <title>Blind Tool - Professional Study Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PDF.js Library for Pagination -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Roboto:wght@300;400;700&display=swap');
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        .urdu-text { font-family: 'Noto Nastaliq Urdu', serif; line-height: 2.3; text-align: right; direction: rtl; }
+        .glass { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .tab-active { border-bottom: 4px solid #3b82f6; color: #3b82f6; font-weight: bold; background: rgba(59, 130, 246, 0.12); }
+        
+        .loading-spinner {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-left-color: #3b82f6;
+            border-radius: 50%;
+            width: 42px;
+            height: 42px;
+            animation: spin 1s linear infinite;
+            flex-shrink: 0;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .upload-card {
+            border: 3px dashed #1e293b;
+            padding: 55px 20px;
+            text-align: center;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.35s ease;
+            display: block;
+            background: #0f172a;
+        }
+        .upload-card:hover { border-color: #3b82f6; transform: scale(1.01); background: #1e293b; }
+        input[type="file"] { display: none; }
+
+        #toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #2563eb;
+            color: white;
+            padding: 13px 24px;
+            border-radius: 16px;
+            display: none;
+            z-index: 3000;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            font-weight: bold;
+            max-width: 92vw;
+            text-align: center;
+        }
+
+        .pulse-animation { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            70% { box-shadow: 0 0 0 14px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+
+        .progress-container {
+            width: 100%;
+            background-color: #1e293b;
+            border-radius: 10px;
+            margin-top: 10px;
+            display: none;
+        }
+        .progress-bar {
+            width: 0%;
+            height: 10px;
+            background-color: #3b82f6;
+            border-radius: 10px;
+            transition: width 0.3s;
+        }
+        
+        .mic-active {
+            animation: pulse-red 1.5s infinite;
+            background-color: #ef4444 !important;
+        }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .tabs-container {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            white-space: nowrap;
+            justify-content: space-between;
+        }
+
+        /* Modal Overlay */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 2500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <div id="toast" role="status" aria-live="polite">Notification</div>
+
+    <!-- Jump to PDF Range Modal -->
+    <div id="jumpPdfModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="jumpModalTitle">
+        <div class="glass w-full max-w-md p-6 rounded-3xl border border-blue-500/40 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+                <h3 id="jumpModalTitle" class="text-2xl font-black text-blue-400">📖 Jump to Page Range</h3>
+                <span id="jumpTotalLabel" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-300">Total: 1</span>
+            </div>
+            <p class="urdu-text text-base text-slate-300">کس پیج سے کس پیج تک پڑھنا ہے؟ نیچے دونوں خانوں میں پیج نمبر لکھیں۔</p>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="fromPageInput" class="block text-xs font-bold text-blue-300 uppercase mb-1">From Page (سے)</label>
+                    <input type="number" id="fromPageInput" min="1" value="1" class="w-full p-4 bg-slate-950 border border-slate-700 rounded-2xl text-white font-black text-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label for="toPageInput" class="block text-xs font-bold text-blue-300 uppercase mb-1">To Page (تک)</label>
+                    <input type="number" id="toPageInput" min="1" value="1" class="w-full p-4 bg-slate-950 border border-slate-700 rounded-2xl text-white font-black text-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button type="button" onclick="closeJumpModal()" class="py-3 px-4 bg-slate-800 hover:bg-slate-700 rounded-2xl font-bold text-white transition-all">Cancel</button>
+                <button type="button" onclick="confirmJumpRange()" class="py-3 px-4 bg-blue-600 hover:bg-blue-500 rounded-2xl font-black text-white transition-all">Save & Read</button>
+            </div>
+        </div>
+    </div>
+
+    <header class="p-6 text-center glass shadow-2xl border-b border-slate-800">
+        <h1 class="text-4xl sm:text-5xl font-black text-blue-500 tracking-tighter">Blind Tool</h1>
+        <p class="mt-1 text-slate-400 text-xs font-bold tracking-[0.25em] uppercase">Study & Multi-Modal Reader (2026 Edition)</p>
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <button type="button" id="headerKeyBadge" onclick="switchTab('more')" class="inline-flex items-center gap-2 px-4 py-1 rounded-full text-xs font-bold bg-red-900/40 text-red-300 border border-red-500/30">
+                <span id="headerKeyDot" class="w-2 h-2 rounded-full bg-red-400"></span>
+                <span id="headerKeyText">API Key Not Set (Tap More)</span>
+            </button>
+            <span id="headerProviderBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-blue-900/40 text-blue-300 border border-blue-500/30">
+                Provider: Gemini
+            </span>
+        </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="tabs-container bg-slate-950 sticky top-0 z-50 border-b border-slate-800 px-2" role="tablist" aria-label="Main Navigation">
+        <button onclick="switchTab('intro')" id="tab-intro" role="tab" aria-selected="true" class="p-4 flex-1 text-center tab-active transition-all min-w-[66px]">Intro</button>
+        <button onclick="switchTab('image')" id="tab-image" role="tab" aria-selected="false" class="p-4 flex-1 text-center transition-all min-w-[66px]">Photo</button>
+        <button onclick="switchTab('video')" id="tab-video" role="tab" aria-selected="false" class="p-4 flex-1 text-center transition-all min-w-[66px]">Video</button>
+        <button onclick="switchTab('pdf')" id="tab-pdf" role="tab" aria-selected="false" class="p-4 flex-1 text-center transition-all min-w-[66px]">PDF</button>
+        <button onclick="switchTab('more')" id="tab-more" role="tab" aria-selected="false" class="p-4 flex-1 text-center transition-all min-w-[66px]">More ⚙️</button>
+    </nav>
+
+    <!-- Voice Character Selector -->
+    <div class="p-4 glass m-4 rounded-2xl border border-blue-900/30 max-w-2xl mx-auto w-[calc(100%-2rem)]">
+        <label for="voiceSelect" class="block mb-2 font-black text-blue-400 text-xs uppercase tracking-wider">AI Voice Character (TTS):</label>
+        <select id="voiceSelect" onchange="saveVoiceSelection()" class="w-full p-3 bg-slate-900 border border-slate-700 rounded-xl text-white font-bold focus:ring-4 ring-blue-500/20 outline-none">
+            <option value="Kore">Kore (Balanced)</option>
+            <option value="Zephyr">Zephyr (Clear/Fast)</option>
+            <option value="Puck">Puck (Friendly)</option>
+            <option value="Charon">Charon (Deep Voice)</option>
+        </select>
+    </div>
+
+    <main class="flex-grow p-4 max-w-2xl mx-auto w-full">
+        
+        <!-- Intro Tab -->
+        <section id="content-intro" class="tab-content" role="tabpanel">
+            <div class="glass p-7 rounded-[36px] border border-blue-500/15 space-y-5">
+                <h2 class="text-3xl font-black text-blue-500">Welcome</h2>
+                <p class="text-base sm:text-lg text-slate-300 leading-relaxed">
+                    Designed for studying, reading PDFs by page range, analyzing images/videos, and streaming AI audio part-by-part—even in the background.
+                </p>
+                <div class="urdu-text p-6 bg-blue-500/5 rounded-3xl border border-blue-500/20 text-xl sm:text-2xl shadow-inner">
+                    یہ ایپ خاص طور پر پڑھائی اور بصارت سے محروم صارفین کے لیے بنائی گئی ہے۔ اس میں آپ 4 Gemini API Keys سیو کر سکتے ہیں تاکہ ایک ختم ہو تو دوسری خودکار طور پر چل جائے۔ آڈیو پارٹس میں بنتی ہے اور پہلا پارٹ بنتے ہی خود بخود پلے ہو جاتا ہے۔ شروع کرنے کے لیے More ٹیب میں اپنی API Keys سیو کریں۔
+                </div>
+            </div>
+        </section>
+
+        <!-- Image Tab -->
+        <section id="content-image" class="tab-content hidden" role="tabpanel">
+            <label for="imageInput" class="upload-card">
+                <span class="text-7xl block mb-5">📸</span>
+                <span class="text-2xl sm:text-3xl font-black text-white">UPLOAD PHOTO(S)</span>
+                <p class="text-slate-400 mt-3 font-bold uppercase text-xs">Study OCR (Multiple Pages) or Detailed Scene Description</p>
+            </label>
+            <input type="file" id="imageInput" accept="image/*" multiple onchange="processMedia('image')">
+        </section>
+
+        <!-- Video Tab -->
+        <section id="content-video" class="tab-content hidden" role="tabpanel">
+            <label for="videoInput" class="upload-card border-red-900/30">
+                <span class="text-7xl block mb-5">📽️</span>
+                <span class="text-2xl sm:text-3xl font-black text-white">UPLOAD VIDEO</span>
+                <p class="text-slate-400 mt-3 font-bold uppercase text-xs">Full Action, Board Text & Study Scene Description</p>
+            </label>
+            <input type="file" id="videoInput" accept="video/*" onchange="processMedia('video')">
+        </section>
+
+        <!-- PDF Tab -->
+        <section id="content-pdf" class="tab-content hidden" role="tabpanel">
+            <label for="pdfInput" class="upload-card border-purple-900/30">
+                <span class="text-7xl block mb-5">📖</span>
+                <span class="text-2xl sm:text-3xl font-black text-white">UPLOAD PDF</span>
+                <p class="text-slate-400 mt-3 font-bold uppercase text-xs">Read Single Page or Jump to Any Page Range (e.g., 12 to 24)</p>
+            </label>
+            <input type="file" id="pdfInput" accept="application/pdf" onchange="processPdfMedia()">
+            <div class="mt-4 flex flex-wrap gap-3 justify-center">
+                <button type="button" onclick="openJumpModal()" class="px-5 py-3 bg-purple-700 hover:bg-purple-600 rounded-2xl font-black text-sm text-white">
+                    🔢 Jump to Page Range
+                </button>
+                <button type="button" onclick="savePdfTextToFile()" class="px-5 py-3 bg-slate-800 hover:bg-slate-700 rounded-2xl font-bold text-sm text-white">
+                    💾 Save Read PDF Text
+                </button>
+            </div>
+        </section>
+
+        <!-- More / Settings Tab -->
+        <section id="content-more" class="tab-content hidden" role="tabpanel">
+            <div class="glass p-6 rounded-[36px] border border-blue-500/20 space-y-6">
+                <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-800 pb-4">
+                    <div>
+                        <h2 class="text-3xl font-black text-blue-400">More Settings</h2>
+                        <p class="text-slate-400 text-xs font-bold uppercase mt-1">Multi-Key Rotation, Models & About</p>
+                    </div>
+                    <span id="apiKeyStatusBadge" class="px-4 py-1.5 rounded-full text-xs font-black bg-red-900/40 text-red-300 border border-red-500/30">
+                        0 / 4 Gemini Keys
+                    </span>
+                </div>
+
+                <!-- Active Provider Switch (Only switches when user clicks) -->
+                <div class="bg-slate-900/80 p-5 rounded-3xl border border-slate-700 space-y-3">
+                    <h3 class="text-sm font-black text-blue-300 uppercase tracking-wider">🔀 Active AI Provider</h3>
+                    <p class="text-xs text-slate-400">Gemini stays active by default. It only switches to OpenRouter if you click below.</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="providerGeminiBtn" onclick="selectProvider('gemini')" class="py-3 px-4 rounded-2xl font-black text-sm bg-blue-600 text-white border border-blue-400 transition-all">
+                            ✨ Gemini (Default)
+                        </button>
+                        <button type="button" id="providerOpenRouterBtn" onclick="selectProvider('openrouter')" class="py-3 px-4 rounded-2xl font-bold text-sm bg-slate-800 text-slate-300 border border-slate-700 transition-all">
+                            🌐 OpenRouter
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Gemini API Keys -->
+                <div class="bg-slate-900/80 p-5 rounded-3xl border border-slate-700 space-y-4">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <h3 class="text-sm font-black text-blue-300 uppercase tracking-wider">🔑 Gemini API Keys (Auto-Rotation 1→4)</h3>
+                        <button type="button" onclick="toggleAllKeyInputs('gemini')" class="text-xs px-3 py-1 bg-slate-800 rounded-lg text-slate-300 font-bold">👁️ Show/Hide</button>
+                    </div>
+                    <div class="space-y-3">
+                        <input type="password" id="geminiKey1" placeholder="Gemini API Key 1 (Primary)" autocomplete="off" spellcheck="false" class="gemini-key-input w-full p-3.5 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="password" id="geminiKey2" placeholder="Gemini API Key 2 (Backup)" autocomplete="off" spellcheck="false" class="gemini-key-input w-full p-3.5 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="password" id="geminiKey3" placeholder="Gemini API Key 3 (Backup)" autocomplete="off" spellcheck="false" class="gemini-key-input w-full p-3.5 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="password" id="geminiKey4" placeholder="Gemini API Key 4 (Backup)" autocomplete="off" spellcheck="false" class="gemini-key-input w-full p-3.5 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="saveGeminiKeys()" class="py-3 px-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-black text-xs text-white">💾 Save Keys</button>
+                        <button type="button" onclick="testGeminiKeys()" class="py-3 px-3 bg-emerald-700 hover:bg-emerald-600 rounded-xl font-black text-xs text-white">✅ Test Keys</button>
+                        <button type="button" onclick="clearGeminiKeys()" class="py-3 px-3 bg-red-900/60 hover:bg-red-800 rounded-xl font-black text-xs text-red-200 border border-red-500/30">🗑️ Clear All</button>
+                    </div>
+                    <p id="geminiTestResult" class="hidden text-xs font-bold p-3 rounded-xl"></p>
+                </div>
+
+                <!-- 4 OpenRouter API Keys (Optional) -->
+                <div class="bg-slate-900/80 p-5 rounded-3xl border border-slate-700 space-y-4">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <h3 class="text-sm font-black text-purple-300 uppercase tracking-wider">🌐 OpenRouter Keys (Optional, 1→4)</h3>
+                        <button type="button" onclick="toggleAllKeyInputs('openrouter')" class="text-xs px-3 py-1 bg-slate-800 rounded-lg text-slate-300 font-bold">👁️ Show/Hide</button>
+                    </div>
+                    <div class="space-y-3">
+                        <input type="password" id="orKey1" placeholder="OpenRouter Key 1 (sk-or-...)" autocomplete="off" spellcheck="false" class="or-key-input w-full p-3.5 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:ring-2 focus:ring-purple-500 outline-none">
+                        <input type="password" id="orKey2" placeholder="OpenRouter Key 2 (Backup)" autocomplete="off" spellcheck="false" class="or-key-input w-full p-3.5 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:ring-2 focus:ring-purple-500 outline-none">
+                        <input type="password" id="orKey3" placeholder="OpenRouter Key 3 (Backup)" autocomplete="off" spellcheck="false" class="or-key-input w-full p-3.5 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:ring-2 focus:ring-purple-500 outline-none">
+                        <input type="password" id="orKey4" placeholder="OpenRouter Key 4 (Backup)" autocomplete="off" spellcheck="false" class="or-key-input w-full p-3.5 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs focus:ring-2 focus:ring-purple-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="openRouterModelInput" class="block text-xs font-bold text-slate-400 uppercase mb-1">OpenRouter Model ID:</label>
+                        <input type="text" id="openRouterModelInput" value="google/gemini-2.5-flash" onchange="saveOpenRouterSettings()" class="w-full p-3 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono text-xs outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="saveOpenRouterSettings()" class="py-3 px-3 bg-purple-600 hover:bg-purple-500 rounded-xl font-black text-xs text-white">💾 Save OpenRouter</button>
+                        <button type="button" onclick="clearOpenRouterKeys()" class="py-3 px-3 bg-red-900/60 hover:bg-red-800 rounded-xl font-black text-xs text-red-200 border border-red-500/30">🗑️ Clear</button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Model Settings & Check New Models -->
+                <div class="bg-slate-900/80 p-5 rounded-3xl border border-slate-700 space-y-4">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <h3 class="text-sm font-black text-blue-300 uppercase tracking-wider">🤖 Gemini Model Settings</h3>
+                        <button type="button" onclick="checkAvailableModels()" class="px-4 py-2 bg-cyan-700 hover:bg-cyan-600 rounded-xl text-xs font-black text-white">
+                            🔄 Check New Models
+                        </button>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label for="modelSelect" class="block text-xs font-bold text-slate-400 uppercase mb-1">Text / Photo / Video / PDF Model:</label>
+                            <select id="modelSelect" onchange="saveModelSettings()" class="w-full p-3 bg-slate-950 border border-slate-700 rounded-xl text-white font-bold text-sm outline-none">
+                                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Default)</option>
+                                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+                                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                                <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ttsModelSelect" class="block text-xs font-bold text-slate-400 uppercase mb-1">Audio / TTS Model:</label>
+                            <select id="ttsModelSelect" onchange="saveModelSettings()" class="w-full p-3 bg-slate-950 border border-slate-700 rounded-xl text-white font-bold text-sm outline-none">
+                                <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts (Default)</option>
+                                <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts (Fast)</option>
+                                <option value="gemini-2.5-flash-tts">gemini-2.5-flash-tts</option>
+                            </select>
+                        </div>
+                        <p id="modelCheckStatus" class="hidden text-xs font-bold text-cyan-300 bg-cyan-950/40 border border-cyan-500/30 p-3 rounded-xl"></p>
+                    </div>
+                </div>
+
+                <!-- About & Feedback -->
+                <div class="bg-gradient-to-br from-slate-900 to-blue-950/50 p-6 rounded-3xl border border-blue-500/30 space-y-4">
+                    <h3 class="text-xl font-black text-blue-400">ℹ️ About & Feedback</h3>
+                    <button type="button" onclick="showCreatorInfo()" class="w-full py-4 px-5 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 rounded-2xl text-center transition-all">
+                        <span class="block text-lg font-black text-white">Created by Radio Pakistan</span>
+                        <span class="urdu-text block text-base text-blue-300 mt-1">کرییٹڈ بائے ریڈیو پاکستان</span>
+                    </button>
+                    <p id="creatorPopupText" class="hidden urdu-text text-sm bg-slate-950/70 p-4 rounded-xl border border-slate-700 text-emerald-300">
+                        کرییٹڈ بائے ریڈیو پاکستان — کسی بھی مشورے، فیڈ بیک یا مدد کے لیے نیچے دیے گئے نمبر پر رابطہ کریں۔
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <a href="tel:+923457062350" class="py-3 px-4 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-sm text-center text-white block">
+                            📞 +92 345 7062350
+                        </a>
+                        <a href="https://wa.me/923457062350?text=Assalam-o-Alaikum%20Blind%20Tool%20Feedback:" target="_blank" rel="noopener" class="py-3 px-4 bg-emerald-700 hover:bg-emerald-600 rounded-xl font-bold text-sm text-center text-white block">
+                            💬 WhatsApp Feedback
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results Display -->
+        <div id="resultArea" class="hidden mt-8 glass p-6 sm:p-8 rounded-[38px] border-2 border-blue-500/40 shadow-2xl space-y-6">
+            <div class="flex flex-col border-b border-slate-800 pb-4">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <h3 id="statusLabel" class="text-xl font-black text-blue-400">Status</h3>
+                        <p id="subStatus" class="text-slate-400 font-bold text-xs uppercase mt-1">AI is thinking...</p>
+                    </div>
+                    <div id="loader" class="loading-spinner"></div>
+                </div>
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar" id="progressBar"></div>
+                    <p id="progressPercent" class="text-center text-xs mt-1 text-blue-400 font-bold">0%</p>
+                </div>
+            </div>
+            
+            <!-- PDF Pagination Controls -->
+            <div id="pdfControls" class="hidden space-y-3 bg-slate-900 p-4 rounded-2xl border border-slate-700">
+                <div class="flex items-center justify-between gap-2">
+                    <button type="button" onclick="prevPdfPage()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-xs sm:text-sm text-white">◀ Prev</button>
+                    <span id="pdfPageIndicator" class="font-black text-blue-400 text-sm sm:text-base">Page 1 / 1</span>
+                    <button type="button" onclick="nextPdfPage()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold text-xs sm:text-sm text-white">Next ▶</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="openJumpModal()" class="py-2.5 px-3 bg-purple-700 hover:bg-purple-600 rounded-xl font-bold text-xs text-white">🔢 Jump to Page Range</button>
+                    <button type="button" onclick="savePdfTextToFile()" class="py-2.5 px-3 bg-emerald-700 hover:bg-emerald-600 rounded-xl font-bold text-xs text-white">💾 Save PDF Text</button>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div id="textActions" class="hidden flex flex-wrap justify-end gap-2">
+                <button type="button" onclick="generateAIAudio()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-black text-xs sm:text-sm text-white flex items-center gap-2 pulse-animation">
+                    <span>🎧 Generate AI Audio (Parts)</span>
+                </button>
+                <button type="button" onclick="copyTextResult()" class="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-xs text-white">📋 Copy</button>
+                <button type="button" onclick="saveTextToFile()" class="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-xs text-white">💾 Save Text</button>
+                <button type="button" onclick="shareTextResult()" class="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-xs text-white">📤 Share Text</button>
+            </div>
+
+            <div id="textOutput" class="urdu-text text-2xl sm:text-3xl bg-slate-950/80 p-6 rounded-3xl border border-slate-800 shadow-inner min-h-[160px] break-words"></div>
+
+            <!-- Streaming Audio Box -->
+            <div id="audioBox" class="hidden space-y-5">
+                <div class="bg-blue-600/10 p-5 rounded-3xl border border-blue-500/25 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-black text-blue-300">🔊 Audio Player (Auto-Streaming Parts)</span>
+                        <span id="currentPartLabel" class="text-xs font-bold text-slate-300">Ready</span>
+                    </div>
+                    <audio id="audioElement" controls class="w-full"></audio>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="playFullMergedAudio()" class="py-3 bg-blue-600 hover:bg-blue-500 rounded-2xl font-black text-sm text-white">▶ Play All</button>
+                        <button type="button" onclick="stopAudioPlayback()" class="py-3 bg-slate-800 hover:bg-slate-700 rounded-2xl font-bold text-sm text-white">⏹ Stop</button>
+                    </div>
+                </div>
+
+                <!-- Individual Parts List -->
+                <div id="audioPartsContainer" class="space-y-2 hidden">
+                    <h4 class="text-xs font-black text-slate-400 uppercase tracking-wider">Audio Parts (Play / Download / Share Each)</h4>
+                    <div id="audioPartsList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+                </div>
+
+                <!-- Full Merged Audio Actions -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" id="downloadAllBtn" onclick="saveAudio()" class="py-4 bg-slate-800 hover:bg-slate-700 rounded-2xl font-black text-sm text-white disabled:opacity-40" disabled>💾 DOWNLOAD ALL</button>
+                    <button type="button" id="audioShareBtn" onclick="shareAudioFile()" class="py-4 bg-emerald-700 hover:bg-emerald-600 rounded-2xl font-black text-sm text-white disabled:opacity-40" disabled>📤 SHARE ALL AUDIO</button>
+                </div>
+            </div>
+
+            <!-- Interactive Tools Section -->
+            <div id="interactiveTools" class="hidden pt-6 border-t border-slate-800 space-y-6">
+                <h3 class="text-xl font-black text-blue-400">✨ Interactive AI Study Copilot</h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="toolsGrid">
+                    <button onclick="summarizeMediaContent()" class="tool-btn tool-universal py-3.5 px-4 bg-gradient-to-r from-blue-900/40 to-indigo-900/40 border border-blue-500/30 rounded-2xl font-bold text-sm text-white">✨ Summarize Content</button>
+
+                    <div class="tool-btn tool-universal flex gap-2">
+                        <select id="translationLang" class="flex-grow p-3 bg-slate-900 border border-slate-700 rounded-2xl text-white font-bold text-xs outline-none">
+                            <option value="Urdu">Urdu / اردو</option>
+                            <option value="English">English</option>
+                            <option value="Arabic">Arabic / العربية</option>
+                            <option value="Spanish">Spanish / Español</option>
+                        </select>
+                        <button onclick="translateAndSpeak()" class="py-3 px-4 bg-indigo-900/50 border border-indigo-500/30 rounded-2xl font-bold text-xs text-white whitespace-nowrap">✨ Translate</button>
+                    </div>
+
+                    <button onclick="findObjectInVideo()" class="tool-btn tool-video py-3.5 px-4 bg-gradient-to-r from-cyan-950 to-blue-950 border border-cyan-500/40 rounded-2xl font-bold text-sm text-white">✨ Find Object/Time in Video</button>
+                    <button onclick="extractActionableInfo()" class="tool-btn tool-universal py-3.5 px-4 bg-gradient-to-r from-emerald-900/40 to-teal-900/40 border border-emerald-500/30 rounded-2xl font-bold text-sm text-white">✨ Extract Contacts & Info</button>
+                    <button onclick="fixGrammar()" class="tool-btn tool-universal py-3.5 px-4 bg-gradient-to-r from-amber-900/40 to-yellow-900/40 border border-amber-500/30 rounded-2xl font-bold text-sm text-white">✨ Fix Text Grammar</button>
+                    <button onclick="brailleTranslator()" class="tool-btn tool-universal py-3.5 px-4 bg-gradient-to-r from-teal-950 to-emerald-950 border border-teal-500/40 rounded-2xl font-bold text-sm text-white">✨ Grade 2 Braille Explainer</button>
+                    <button onclick="checkHazards()" class="tool-btn tool-image py-3.5 px-4 bg-gradient-to-r from-red-900/40 to-orange-900/40 border border-red-500/30 rounded-2xl font-bold text-sm text-white">✨ Check for Hazards</button>
+                    <button onclick="readProductInfo()" class="tool-btn tool-image py-3.5 px-4 bg-gradient-to-r from-green-900/40 to-emerald-900/40 border border-green-500/30 rounded-2xl font-bold text-sm text-white">✨ Read Product/Receipt</button>
+                    <button onclick="analyzeColorsAndStyle()" class="tool-btn tool-image py-3.5 px-4 bg-gradient-to-r from-purple-900/40 to-pink-900/40 border border-purple-500/30 rounded-2xl font-bold text-sm text-white">✨ Color & Style Check</button>
+                    <button onclick="findObjectsClockwise()" class="tool-btn tool-image py-3.5 px-4 bg-gradient-to-r from-blue-950 to-indigo-950 border border-blue-500/40 rounded-2xl font-bold text-sm text-white">✨ Spatial Object Finder</button>
+                    <button onclick="scanMedicineSafeguard()" class="tool-btn tool-image py-3.5 px-4 bg-gradient-to-r from-rose-950 to-red-950 border border-red-500/40 rounded-2xl font-bold text-sm text-white">✨ Medicine Dosage Safeguard</button>
+                    <button onclick="culturalDecoder()" class="tool-btn tool-image py-3.5 px-4 bg-gradient-to-r from-fuchsia-950 to-indigo-950 border border-fuchsia-500/40 rounded-2xl font-bold text-sm text-white">✨ Cultural & Signboard Decoder</button>
+                    <button onclick="generateAmbientSoundscape()" class="tool-btn tool-video py-3.5 px-4 bg-gradient-to-r from-emerald-950 to-teal-950 border border-emerald-500/40 rounded-2xl font-bold text-sm text-white">✨ Ambient Soundscape Designer</button>
+                    <button onclick="generateWhatsAppCaption()" class="tool-btn tool-video py-3.5 px-4 bg-gradient-to-r from-fuchsia-900/40 to-rose-900/40 border border-fuchsia-500/30 rounded-2xl font-bold text-sm text-white">✨ Instagram/Story Caption</button>
+                    <button onclick="tactileWalkthrough()" class="tool-btn tool-image tool-video py-3.5 px-4 bg-gradient-to-r from-amber-950 to-yellow-950 border border-amber-500/40 rounded-2xl font-bold text-sm text-white">✨ Tactile Walkthrough Simulation</button>
+                    <button onclick="readPdfFromStart()" id="readStartBtn" class="tool-btn tool-pdf py-3.5 px-4 bg-gradient-to-r from-cyan-900/40 to-blue-900/40 border border-cyan-500/30 rounded-2xl font-bold text-sm text-white hidden">✨ Combine All Read Pages</button>
+                    <button onclick="pdfStudyGuide()" class="tool-btn tool-pdf py-3.5 px-4 bg-gradient-to-r from-purple-950 to-violet-950 border border-purple-500/40 rounded-2xl font-bold text-sm text-white">✨ Study Guide & MCQs</button>
+                </div>
+
+                <!-- Chat with Media (Strict Study Mode) -->
+                <div class="bg-slate-900/60 p-5 rounded-3xl border border-slate-800 space-y-3">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">✨ Ask Study Questions (Off-Topic Strict Guard Enabled)</h4>
+                    <div id="chatHistory" class="space-y-3 max-h-60 overflow-y-auto p-2 bg-slate-950/40 rounded-2xl border border-slate-900 hidden"></div>
+                    <div class="flex gap-2 items-center">
+                        <button id="micBtn" onclick="startVoiceRecognition()" class="p-3.5 bg-slate-800 hover:bg-slate-700 rounded-2xl font-black text-white" title="Ask via Microphone" aria-label="Ask via Microphone">🎤</button>
+                        <input type="text" id="userQuestion" placeholder="Ask strictly about this study media..." class="flex-grow p-3.5 bg-slate-950 border border-slate-800 rounded-2xl text-white text-sm font-bold placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button onclick="askFollowUpQuestion()" class="p-3.5 px-5 bg-blue-600 hover:bg-blue-500 rounded-2xl font-black text-sm text-white">Ask</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ================= STORAGE KEYS =================
+        const GEMINI_KEYS_STORAGE = 'blind_tool_gemini_keys_v2';
+        const OR_KEYS_STORAGE = 'blind_tool_openrouter_keys_v2';
+        const OR_MODEL_STORAGE = 'blind_tool_openrouter_model';
+        const PROVIDER_STORAGE = 'blind_tool_active_provider';
+        const MODEL_STORAGE = 'blind_tool_gemini_model';
+        const TTS_MODEL_STORAGE = 'blind_tool_gemini_tts_model';
+        const VOICE_STORAGE = 'blind_tool_voice_character';
+        const SAVED_PDF_TEXT_STORAGE = 'blind_tool_saved_pdf_texts';
+
+        const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+        const DEFAULT_TTS_MODEL = 'gemini-3.8-flash-tts';
+
+        let wakeLockSentinel = null;
+        let currentAudioBlob = null;
+        let audioPartBlobs = [];
+        let audioQueue = [];
+        let isQueuePlaying = false;
+        let activeQueueIdx = -1;
+        let isAudioGenerationRunning = false;
+
+        let lastFileBase64 = null;
+        let lastFileType = null;
+        let originalTextResult = "";
+        let multipleImagePartsCache = [];
+
+        let pdfDoc = null;
+        let pdfPageNum = 1;
+        let pdfTotalPages = 1;
+        let pdfPageTexts = {};
+        let currentActiveTab = 'intro';
+
+        // Register service worker for PWA / APK background readiness
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+
+        // ================= WAKE LOCK (Background Continuity) =================
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator && !wakeLockSentinel) {
+                    wakeLockSentinel = await navigator.wakeLock.request('screen');
+                    wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+                }
+            } catch (e) {}
+        }
+        function releaseWakeLock() {
+            if (wakeLockSentinel) {
+                wakeLockSentinel.release().catch(() => {});
+                wakeLockSentinel = null;
+            }
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && isAudioGenerationRunning) {
+                requestWakeLock();
+            }
+        });
+
+        // ================= NOTIFY & TEXT CLEANERS =================
+        function notify(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.display = 'block';
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => toast.style.display = 'none', 4000);
+        }
+
+        function cleanText(rawText) {
+            return (rawText || "")
+                .replace(/[*#_`~]/g, '')
+                .replace(/[\u200B-\u200D\uFEFF]/g, '')
+                .trim();
+        }
+
+        function cleanCaptionText(rawText) {
+            return (rawText || "").replace(/[*#_`~]/g, '').trim();
+        }
+
+        // ================= PROVIDER & KEY ROTATION =================
+        function getActiveProvider() {
+            return localStorage.getItem(PROVIDER_STORAGE) || 'gemini';
+        }
+
+        function selectProvider(provider) {
+            localStorage.setItem(PROVIDER_STORAGE, provider);
+            updateSettingsUI();
+            notify(provider === 'gemini' ? 'Active Provider: Gemini' : 'Active Provider: OpenRouter');
+        }
+
+        function getGeminiKeys() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(GEMINI_KEYS_STORAGE) || "[]");
+                return Array.isArray(parsed) ? parsed.filter(k => k && k.trim().length > 0) : [];
+            } catch { return []; }
+        }
+
+        function getOpenRouterKeys() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(OR_KEYS_STORAGE) || "[]");
+                return Array.isArray(parsed) ? parsed.filter(k => k && k.trim().length > 0) : [];
+            } catch { return []; }
+        }
+
+        function getSelectedModel() {
+            return localStorage.getItem(MODEL_STORAGE) || DEFAULT_MODEL;
+        }
+
+        function getSelectedTtsModel() {
+            return localStorage.getItem(TTS_MODEL_STORAGE) || DEFAULT_TTS_MODEL;
+        }
+
+        function getOpenRouterModel() {
+            return localStorage.getItem(OR_MODEL_STORAGE) || 'google/gemini-2.5-flash';
+        }
+
+        function saveModelSettings() {
+            localStorage.setItem(MODEL_STORAGE, document.getElementById('modelSelect').value);
+            localStorage.setItem(TTS_MODEL_STORAGE, document.getElementById('ttsModelSelect').value);
+            notify('Model settings saved.');
+        }
+
+        function saveVoiceSelection() {
+            localStorage.setItem(VOICE_STORAGE, document.getElementById('voiceSelect').value);
+        }
+
+        function saveGeminiKeys() {
+            const keys = [
+                document.getElementById('geminiKey1').value.trim(),
+                document.getElementById('geminiKey2').value.trim(),
+                document.getElementById('geminiKey3').value.trim(),
+                document.getElementById('geminiKey4').value.trim()
+            ].filter(Boolean);
+            localStorage.setItem(GEMINI_KEYS_STORAGE, JSON.stringify(keys));
+            updateSettingsUI();
+            notify(`${keys.length} Gemini API Key(s) saved!`);
+        }
+
+        function clearGeminiKeys() {
+            localStorage.removeItem(GEMINI_KEYS_STORAGE);
+            [1,2,3,4].forEach(i => document.getElementById('geminiKey' + i).value = "");
+            document.getElementById('geminiTestResult').classList.add('hidden');
+            updateSettingsUI();
+            notify('All Gemini keys cleared.');
+        }
+
+        function saveOpenRouterSettings() {
+            const keys = [
+                document.getElementById('orKey1').value.trim(),
+                document.getElementById('orKey2').value.trim(),
+                document.getElementById('orKey3').value.trim(),
+                document.getElementById('orKey4').value.trim()
+            ].filter(Boolean);
+            const model = document.getElementById('openRouterModelInput').value.trim() || 'google/gemini-2.5-flash';
+            localStorage.setItem(OR_KEYS_STORAGE, JSON.stringify(keys));
+            localStorage.setItem(OR_MODEL_STORAGE, model);
+            updateSettingsUI();
+            notify(`${keys.length} OpenRouter Key(s) saved!`);
+        }
+
+        function clearOpenRouterKeys() {
+            localStorage.removeItem(OR_KEYS_STORAGE);
+            [1,2,3,4].forEach(i => document.getElementById('orKey' + i).value = "");
+            updateSettingsUI();
+            notify('OpenRouter keys cleared.');
+        }
+
+        function toggleAllKeyInputs(type) {
+            const cls = type === 'gemini' ? '.gemini-key-input' : '.or-key-input';
+            const inputs = document.querySelectorAll(cls);
+            const reveal = inputs[0].type === 'password';
+            inputs.forEach(el => el.type = reveal ? 'text' : 'password');
+        }
+
+        function ensureActiveKeys() {
+            const provider = getActiveProvider();
+            if (provider === 'openrouter') {
+                if (getOpenRouterKeys().length === 0) {
+                    notify('OpenRouter API Key سیو کریں یا Gemini پر سوئچ کریں!');
+                    switchTab('more');
+                    return false;
+                }
+                return true;
+            }
+            if (getGeminiKeys().length === 0) {
+                notify('پہلے More ٹیب میں کم از کم 1 Gemini API Key سیو کریں!');
+                switchTab('more');
+                return false;
+            }
+            return true;
+        }
+
+        function updateSettingsUI() {
+            const gKeys = getGeminiKeys();
+            const oKeys = getOpenRouterKeys();
+            const provider = getActiveProvider();
+
+            const badge = document.getElementById('apiKeyStatusBadge');
+            const headerBadge = document.getElementById('headerKeyBadge');
+            const headerDot = document.getElementById('headerKeyDot');
+            const headerText = document.getElementById('headerKeyText');
+            const headerProv = document.getElementById('headerProviderBadge');
+            const gBtn = document.getElementById('providerGeminiBtn');
+            const oBtn = document.getElementById('providerOpenRouterBtn');
+
+            badge.innerText = `${gKeys.length} / 4 Gemini Keys`;
+            if (gKeys.length > 0) {
+                badge.className = "px-4 py-1.5 rounded-full text-xs font-black bg-emerald-900/40 text-emerald-300 border border-emerald-500/30";
+            } else {
+                badge.className = "px-4 py-1.5 rounded-full text-xs font-black bg-red-900/40 text-red-300 border border-red-500/30";
+            }
+
+            const activeCount = provider === 'gemini' ? gKeys.length : oKeys.length;
+            if (activeCount > 0) {
+                headerBadge.className = "inline-flex items-center gap-2 px-4 py-1 rounded-full text-xs font-bold bg-emerald-900/40 text-emerald-300 border border-emerald-500/30";
+                headerDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+                headerText.innerText = `${activeCount} Key(s) Ready`;
+            } else {
+                headerBadge.className = "inline-flex items-center gap-2 px-4 py-1 rounded-full text-xs font-bold bg-red-900/40 text-red-300 border border-red-500/30";
+                headerDot.className = "w-2 h-2 rounded-full bg-red-400";
+                headerText.innerText = "API Key Not Set (Tap More)";
+            }
+
+            headerProv.innerText = provider === 'gemini' ? 'Provider: Gemini' : 'Provider: OpenRouter';
+            if (provider === 'gemini') {
+                gBtn.className = "py-3 px-4 rounded-2xl font-black text-sm bg-blue-600 text-white border border-blue-400 transition-all";
+                oBtn.className = "py-3 px-4 rounded-2xl font-bold text-sm bg-slate-800 text-slate-300 border border-slate-700 transition-all";
+            } else {
+                oBtn.className = "py-3 px-4 rounded-2xl font-black text-sm bg-purple-600 text-white border border-purple-400 transition-all";
+                gBtn.className = "py-3 px-4 rounded-2xl font-bold text-sm bg-slate-800 text-slate-300 border border-slate-700 transition-all";
+            }
+        }
+
+        function loadAllSettings() {
+            const gKeys = getGeminiKeys();
+            [1,2,3,4].forEach((i, idx) => { document.getElementById('geminiKey' + i).value = gKeys[idx] || ""; });
+
+            const oKeys = getOpenRouterKeys();
+            [1,2,3,4].forEach((i, idx) => { document.getElementById('orKey' + i).value = oKeys[idx] || ""; });
+
+            document.getElementById('openRouterModelInput').value = getOpenRouterModel();
+            const savedVoice = localStorage.getItem(VOICE_STORAGE);
+            if (savedVoice) document.getElementById('voiceSelect').value = savedVoice;
+
+            const savedModel = getSelectedModel();
+            const modelSelect = document.getElementById('modelSelect');
+            if (![...modelSelect.options].some(o => o.value === savedModel)) {
+                modelSelect.add(new Option(savedModel, savedModel));
+            }
+            modelSelect.value = savedModel;
+
+            const savedTts = getSelectedTtsModel();
+            const ttsSelect = document.getElementById('ttsModelSelect');
+            if (![...ttsSelect.options].some(o => o.value === savedTts)) {
+                ttsSelect.add(new Option(savedTts, savedTts));
+            }
+            ttsSelect.value = savedTts;
+
+            // Restore previously saved PDF texts if any
+            try {
+                const cachedPdf = JSON.parse(localStorage.getItem(SAVED_PDF_TEXT_STORAGE) || "{}");
+                if (cachedPdf && typeof cachedPdf === 'object') pdfPageTexts = cachedPdf;
+            } catch {}
+
+            updateSettingsUI();
+        }
+
+        async function testGeminiKeys() {
+            saveGeminiKeys();
+            const keys = getGeminiKeys();
+            const resEl = document.getElementById('geminiTestResult');
+            resEl.classList.remove('hidden');
+
+            if (keys.length === 0) {
+                resEl.className = "text-xs font-bold p-3 rounded-xl bg-red-900/40 text-red-300";
+                resEl.innerText = "پہلے کم از کم 1 Gemini Key درج کریں۔";
+                return;
+            }
+
+            resEl.className = "text-xs font-bold p-3 rounded-xl bg-blue-900/40 text-blue-200";
+            resEl.innerText = `Testing ${keys.length} key(s)...`;
+
+            const statuses = [];
+            const model = getSelectedModel();
+            for (let i = 0; i < keys.length; i++) {
+                try {
+                    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(keys[i])}`;
+                    const r = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: "OK" }] }] })
+                    });
+                    if (r.ok) {
+                        statuses.push(`Key ${i+1}: ✅ Working`);
+                    } else {
+                        const err = await r.json().catch(() => ({}));
+                        statuses.push(`Key ${i+1}: ❌ ${err?.error?.message || r.status}`);
+                    }
+                } catch {
+                    statuses.push(`Key ${i+1}: ❌ Network Error`);
+                }
+            }
+            resEl.className = "text-xs font-bold p-3 rounded-xl bg-slate-950 text-slate-200 border border-slate-700 whitespace-pre-line";
+            resEl.innerText = statuses.join('\n');
+        }
+
+        async function checkAvailableModels() {
+            saveGeminiKeys();
+            const keys = getGeminiKeys();
+            const statusEl = document.getElementById('modelCheckStatus');
+            statusEl.classList.remove('hidden');
+
+            if (keys.length === 0) {
+                statusEl.innerText = "ماڈلز چیک کرنے کے لیے پہلے کم از کم 1 Gemini API Key سیو کریں۔";
+                return;
+            }
+            statusEl.innerText = "Checking latest available models from Google...";
+
+            for (let i = 0; i < keys.length; i++) {
+                try {
+                    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(keys[i])}`);
+                    if (!resp.ok) continue;
+                    const data = await resp.json();
+                    const models = (data.models || []).filter(m =>
+                        (m.supportedGenerationMethods || []).includes('generateContent') &&
+                        m.name && m.name.includes('gemini')
+                    );
+
+                    const textModels = [];
+                    const ttsModels = [];
+                    models.forEach(m => {
+                        const cleanName = m.name.replace('models/', '');
+                        if (cleanName.toLowerCase().includes('tts')) {
+                            ttsModels.push(cleanName);
+                        } else if (!cleanName.includes('embedding') && !cleanName.includes('imagen')) {
+                            textModels.push(cleanName);
+                        }
+                    });
+
+                    const modelSelect = document.getElementById('modelSelect');
+                    const prevText = modelSelect.value;
+                    if (textModels.length > 0) {
+                        modelSelect.innerHTML = "";
+                        textModels.forEach(name => modelSelect.add(new Option(name, name)));
+                        if (textModels.includes(prevText)) modelSelect.value = prevText;
+                    }
+
+                    const ttsSelect = document.getElementById('ttsModelSelect');
+                    const prevTts = ttsSelect.value;
+                    if (ttsModels.length > 0) {
+                        ttsSelect.innerHTML = "";
+                        ttsModels.forEach(name => ttsSelect.add(new Option(name, name)));
+                        if (ttsModels.includes(prevTts)) ttsSelect.value = prevTts;
+                    }
+
+                    saveModelSettings();
+                    statusEl.innerText = `✅ Found ${textModels.length} Gemini models & ${ttsModels.length} TTS models! Dropdowns updated.`;
+                    notify('Models list updated!');
+                    return;
+                } catch (e) {}
+            }
+            statusEl.innerText = "❌ Could not fetch models. Check your API keys or internet.";
+        }
+
+        // ================= UNIFIED AI CALL WITH KEY ROTATION =================
+        async function callGeminiWithRotation(model, payload, isTts = false) {
+            const keys = getGeminiKeys();
+            if (keys.length === 0) throw new Error("No Gemini API keys saved.");
+
+            let lastError = null;
+            for (let k = 0; k < keys.length; k++) {
+                const key = keys[k];
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (response.ok) {
+                        if (k > 0) notify(`Auto-switched to Gemini Key #${k + 1}`);
+                        return await response.json();
+                    }
+                    const errData = await response.json().catch(() => ({}));
+                    const errMsg = errData?.error?.message || `HTTP ${response.status}`;
+                    lastError = new Error(errMsg);
+                    // Rotate to next key on quota/auth/rate-limit/model/server errors
+                    console.warn(`Gemini Key ${k+1} failed (${response.status}): ${errMsg}. Trying next key...`);
+                    if (response.status === 429 || response.status === 403 || response.status === 401 || response.status === 400 || response.status >= 500) {
+                        continue;
+                    }
+                } catch (err) {
+                    lastError = err;
+                }
+            }
+            throw lastError || new Error("All Gemini API keys failed or quota exhausted.");
+        }
+
+        async function callOpenRouterWithRotation(prompt, mediaParts = []) {
+            const keys = getOpenRouterKeys();
+            if (keys.length === 0) throw new Error("No OpenRouter API keys saved.");
+
+            const content = [{ type: "text", text: prompt }];
+            mediaParts.forEach(p => {
+                if (p.inlineData && p.inlineData.mimeType.startsWith('image/')) {
+                    content.push({
+                        type: "image_url",
+                        image_url: { url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` }
+                    });
+                }
+            });
+
+            const model = getOpenRouterModel();
+            let lastError = null;
+            for (let k = 0; k < keys.length; k++) {
+                try {
+                    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${keys[k]}`
+                        },
+                        body: JSON.stringify({
+                            model,
+                            messages: [{ role: 'user', content }]
+                        })
+                    });
+                    if (response.ok) {
+                        const data = await response.json();
+                        const text = data.choices?.[0]?.message?.content || "No response.";
+                        if (k > 0) notify(`Auto-switched to OpenRouter Key #${k + 1}`);
+                        return text;
+                    }
+                    const errData = await response.json().catch(() => ({}));
+                    lastError = new Error(errData?.error?.message || `OpenRouter HTTP ${response.status}`);
+                } catch (err) {
+                    lastError = err;
+                }
+            }
+            throw lastError || new Error("All OpenRouter keys failed.");
+        }
+
+        async function generateTextWithActiveProvider(prompt, mediaParts = [], useSearch = false) {
+            const provider = getActiveProvider();
+            if (provider === 'openrouter') {
+                return await callOpenRouterWithRotation(prompt, mediaParts);
+            }
+            let requestParts = [{ text: prompt }];
+            if (mediaParts && mediaParts.length > 0) {
+                requestParts = requestParts.concat(mediaParts);
+            }
+            const payload = { contents: [{ parts: requestParts }] };
+            if (useSearch) payload.tools = [{ google_search: {} }];
+
+            const data = await callGeminiWithRotation(getSelectedModel(), payload, false);
+            return data.candidates?.[0]?.content?.parts?.[0]?.text || "No content recognized.";
+        }
+
+        // ================= TABS & ABOUT =================
+        function updateToolsVisibility(mode) {
+            currentActiveTab = mode;
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                if (btn.classList.contains('tool-universal') || btn.classList.contains('tool-' + mode)) {
+                    btn.classList.remove('hidden');
+                } else {
+                    btn.classList.add('hidden');
+                }
+            });
+            const readStartBtn = document.getElementById('readStartBtn');
+            if (readStartBtn) {
+                if (mode === 'pdf' && Object.keys(pdfPageTexts).length > 0) {
+                    readStartBtn.classList.remove('hidden');
+                } else {
+                    readStartBtn.classList.add('hidden');
+                }
+            }
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+            document.querySelectorAll('nav button').forEach(b => {
+                b.classList.remove('tab-active');
+                b.setAttribute('aria-selected', 'false');
+            });
+            document.getElementById('content-' + id).classList.remove('hidden');
+            const activeBtn = document.getElementById('tab-' + id);
+            activeBtn.classList.add('tab-active');
+            activeBtn.setAttribute('aria-selected', 'true');
+            updateToolsVisibility(id);
+            notify(id.toUpperCase() + " Mode");
+        }
+
+        function showCreatorInfo() {
+            const p = document.getElementById('creatorPopupText');
+            p.classList.toggle('hidden');
+            notify("Created by Radio Pakistan — +92 345 7062350");
+        }
+
+        // ================= RELIABLE SAVE & SHARE =================
+        function downloadBlobFile(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
+
+        function copyTextResult() {
+            const text = cleanText(originalTextResult);
+            if (!text) return notify("No text available to copy.");
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => notify("Text Copied!")).catch(() => fallbackCopy(text));
+            } else {
+                fallbackCopy(text);
+            }
+        }
+
+        function fallbackCopy(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            notify("Text Copied!");
+        }
+
+        function saveTextToFile() {
+            const text = cleanText(originalTextResult);
+            if (!text) return notify("No text to save.");
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            downloadBlobFile(blob, `blind_tool_study_${Date.now()}.txt`);
+            notify("Text saved as file!");
+        }
+
+        function savePdfTextToFile() {
+            const keys = Object.keys(pdfPageTexts).map(Number).sort((a,b) => a - b);
+            if (keys.length === 0) return notify("No PDF pages read yet!");
+            let combined = "";
+            keys.forEach(num => {
+                combined += `\n--- Page ${num} ---\n${pdfPageTexts[num]}\n`;
+            });
+            const blob = new Blob([combined.trim()], { type: 'text/plain;charset=utf-8' });
+            downloadBlobFile(blob, `blind_tool_pdf_notes_${Date.now()}.txt`);
+            notify(`Saved ${keys.length} PDF page(s) as .txt!`);
+        }
+
+        async function shareTextResult() {
+            const text = cleanText(originalTextResult);
+            if (!text) return notify("No text to share.");
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title: 'Blind Tool Study Text', text });
+                    return;
+                } catch (e) {
+                    if (e.name === 'AbortError') return;
+                }
+            }
+            copyTextResult();
+            notify("Share unavailable here — Text copied to clipboard!");
+        }
+
+        async function shareSpecificBlob(blob, filename, title) {
+            try {
+                const file = new File([blob], filename, { type: blob.type || "audio/wav" });
+                if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+                    await navigator.share({ files: [file], title, text: 'Shared from Blind Tool (Created by Radio Pakistan)' });
+                    return;
+                }
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+            }
+            // Reliable fallback: download file so user can share from WhatsApp/Files
+            downloadBlobFile(blob, filename);
+            notify("Direct share not supported in this browser — file downloaded!");
+        }
+
+        // ================= PDF PROCESSING & JUMP TO RANGE =================
+        function setupLoadingUI() {
+            document.getElementById('resultArea').classList.remove('hidden');
+            document.getElementById('loader').classList.remove('hidden');
+            document.getElementById('audioBox').classList.add('hidden');
+            document.getElementById('interactiveTools').classList.add('hidden');
+            document.getElementById('textActions').classList.add('hidden');
+            document.getElementById('progressContainer').style.display = 'block';
+            document.getElementById('textOutput').innerText = "Processing... Please wait.";
+            document.getElementById('subStatus').innerText = "Processing...";
+            document.getElementById('progressBar').style.width = '0%';
+            document.getElementById('progressPercent').innerText = '0%';
+            document.getElementById('resultArea').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function processPdfMedia() {
+            const input = document.getElementById('pdfInput');
+            if (!input.files[0]) return;
+            if (!ensureActiveKeys()) { input.value = ""; return; }
+            const file = input.files[0];
+
+            setupLoadingUI();
+            document.getElementById('pdfControls').classList.remove('hidden');
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                pdfDoc = await pdfjsLib.getDocument(arrayBuffer).promise;
+                pdfTotalPages = pdfDoc.numPages;
+                pdfPageNum = 1;
+                pdfPageTexts = {};
+                await processCurrentPdfPage();
+            } catch (error) {
+                document.getElementById('textOutput').innerText = "Error loading PDF: " + error.message;
+                document.getElementById('subStatus').innerText = "Failed";
+                document.getElementById('loader').classList.add('hidden');
+            }
+        }
+
+        function updatePdfControls() {
+            document.getElementById('pdfPageIndicator').innerText = `Page ${pdfPageNum} / ${pdfTotalPages}`;
+        }
+
+        async function prevPdfPage() {
+            if (!pdfDoc || pdfPageNum <= 1) return;
+            if (!ensureActiveKeys()) return;
+            pdfPageNum--;
+            setupLoadingUI();
+            await processCurrentPdfPage();
+        }
+
+        async function nextPdfPage() {
+            if (!pdfDoc || pdfPageNum >= pdfTotalPages) return;
+            if (!ensureActiveKeys()) return;
+            pdfPageNum++;
+            setupLoadingUI();
+            await processCurrentPdfPage();
+        }
+
+        async function extractSinglePdfPageText(pageNumber) {
+            const page = await pdfDoc.getPage(pageNumber);
+            const viewport = page.getViewport({ scale: 1.8 });
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            const base64Image = canvas.toDataURL('image/jpeg', 0.8);
+            const parts = [{ inlineData: { mimeType: "image/jpeg", data: base64Image.split(',')[1] } }];
+            multipleImagePartsCache = parts;
+
+            const prompt = `Read ALL text on this PDF page (${pageNumber}) accurately for study purposes. Keep equations, definitions, headings, and lists clearly readable in plain text. If in Urdu, read strictly Urdu. If in English, read English. NO markdown symbols (*, #, _).`;
+            const raw = await generateTextWithActiveProvider(prompt, parts, false);
+            const cleaned = cleanText(raw);
+            pdfPageTexts[pageNumber] = cleaned;
+            localStorage.setItem(SAVED_PDF_TEXT_STORAGE, JSON.stringify(pdfPageTexts));
+            return cleaned;
+        }
+
+        async function processCurrentPdfPage() {
+            updatePdfControls();
+            document.getElementById('subStatus').innerText = `Reading Page ${pdfPageNum} of ${pdfTotalPages}...`;
+            await requestWakeLock();
+            try {
+                const text = await extractSinglePdfPageText(pdfPageNum);
+                originalTextResult = text;
+                document.getElementById('textOutput').innerText = text;
+                document.getElementById('subStatus').innerText = `Page ${pdfPageNum} Ready`;
+                document.getElementById('textActions').classList.remove('hidden');
+                document.getElementById('interactiveTools').classList.remove('hidden');
+                document.getElementById('progressBar').style.width = '100%';
+                document.getElementById('progressPercent').innerText = '100%';
+                updateToolsVisibility('pdf');
+            } catch (err) {
+                document.getElementById('textOutput').innerText = "Error: " + err.message;
+                document.getElementById('subStatus').innerText = "Failed";
+            } finally {
+                document.getElementById('loader').classList.add('hidden');
+                setTimeout(() => document.getElementById('progressContainer').style.display = 'none', 800);
+                releaseWakeLock();
+            }
+        }
+
+        function openJumpModal() {
+            if (!pdfDoc) {
+                notify("پہلے کوئی PDF فائل اپلوڈ کریں!");
+                return;
+            }
+            document.getElementById('jumpTotalLabel').innerText = `Total: ${pdfTotalPages}`;
+            document.getElementById('fromPageInput').max = pdfTotalPages;
+            document.getElementById('toPageInput').max = pdfTotalPages;
+            document.getElementById('fromPageInput').value = pdfPageNum;
+            document.getElementById('toPageInput').value = Math.min(pdfPageNum + 2, pdfTotalPages);
+            document.getElementById('jumpPdfModal').classList.remove('hidden');
+        }
+
+        function closeJumpModal() {
+            document.getElementById('jumpPdfModal').classList.add('hidden');
+        }
+
+        async function confirmJumpRange() {
+            if (!pdfDoc || !ensureActiveKeys()) return;
+            const fromP = parseInt(document.getElementById('fromPageInput').value, 10);
+            const toP = parseInt(document.getElementById('toPageInput').value, 10);
+
+            if (isNaN(fromP) || isNaN(toP) || fromP < 1 || toP < fromP || toP > pdfTotalPages) {
+                notify(`درست رینج لکھیں (1 سے ${pdfTotalPages} تک)`);
+                return;
+            }
+
+            closeJumpModal();
+            setupLoadingUI();
+            document.getElementById('pdfControls').classList.remove('hidden');
+            await requestWakeLock();
+
+            const totalToRead = toP - fromP + 1;
+            let combined = "";
+            try {
+                for (let p = fromP; p <= toP; p++) {
+                    pdfPageNum = p;
+                    updatePdfControls();
+                    const done = p - fromP;
+                    const pct = Math.round((done / totalToRead) * 100);
+                    document.getElementById('progressBar').style.width = pct + '%';
+                    document.getElementById('progressPercent').innerText = `${pct}% (${p}/${toP})`;
+                    document.getElementById('subStatus').innerText = `Reading Page ${p} (Range ${fromP}–${toP})...`;
+
+                    const pageText = await extractSinglePdfPageText(p);
+                    combined += `\nPage ${p}:\n${pageText}\n`;
+                    document.getElementById('textOutput').innerText = combined.trim();
+                }
+                originalTextResult = cleanText(combined);
+                document.getElementById('progressBar').style.width = '100%';
+                document.getElementById('progressPercent').innerText = '100%';
+                document.getElementById('subStatus').innerText = `Pages ${fromP}–${toP} Ready!`;
+                document.getElementById('textActions').classList.remove('hidden');
+                document.getElementById('interactiveTools').classList.remove('hidden');
+                updateToolsVisibility('pdf');
+                notify(`Pages ${fromP} to ${toP} completed!`);
+            } catch (err) {
+                document.getElementById('subStatus').innerText = "Range Read Interrupted";
+                notify("Error: " + err.message);
+            } finally {
+                document.getElementById('loader').classList.add('hidden');
+                releaseWakeLock();
+            }
+        }
+
+        // ================= PHOTO & VIDEO PROCESSING (Enhanced Study Prompts) =================
+        function toBase64(file) {
+            return new Promise((resolve, reject) => {
+                const fr = new FileReader();
+                fr.readAsDataURL(file);
+                fr.onload = () => resolve(fr.result);
+                fr.onerror = reject;
+            });
+        }
+
+        async function processMedia(type) {
+            const input = document.getElementById(`${type}Input`);
+            if (!input.files || input.files.length === 0) return;
+            if (!ensureActiveKeys()) { input.value = ""; return; }
+
+            document.getElementById('pdfControls').classList.add('hidden');
+            setupLoadingUI();
+            await requestWakeLock();
+
+            try {
+                let prompt = "";
+                let partsForAPI = [];
+                if (type === 'video') {
+                    const file = input.files[0];
+                    const base64 = await toBase64(file);
+                    lastFileBase64 = base64;
+                    lastFileType = file.type;
+                    partsForAPI.push({ inlineData: { mimeType: file.type, data: base64.split(',')[1] } });
+                    multipleImagePartsCache = partsForAPI;
+
+                    prompt = `You are a professional Urdu study and accessibility assistant for a visually impaired student. Analyze this video deeply (visuals + audio + any board/slide text).
+1. Safety warning first if sudden loud sound or flashing lights exist.
+2. Step-by-step chronological description in clear Urdu (Shuru mein, darmiyan mein, aakhir mein).
+3. If there is a whiteboard, textbook, diagram, or slide, read out every visible formula, heading, and label accurately.
+4. Describe people, clothing colors, facial expressions, hand gestures, and spatial directions (دائیں، بائیں، سامنے).
+5. End with a one-sentence summary of what type of video this is (lecture, drama, vlog, status, etc.) and key study takeaway.
+NO markdown symbols (*, #, _). Pure plain text only.`;
+                } else {
+                    const files = Array.from(input.files);
+                    for (const file of files) {
+                        const base64 = await toBase64(file);
+                        partsForAPI.push({ inlineData: { mimeType: file.type, data: base64.split(',')[1] } });
+                    }
+                    multipleImagePartsCache = partsForAPI;
+
+                    if (files.length > 1) {
+                        prompt = `Read ALL uploaded images in exact sequential order for a blind student. Extract all textbook/note text cleanly without skipping important lines, formulas, or headings. Combine them into one seamless plain-text output in their original language (Urdu or English). NO markdown symbols.`;
+                    } else {
+                        prompt = `You are a study and visual assistant for a blind user.
+1. If the image has written text, notes, book page, receipt, or diagram labels, READ ALL TEXT accurately in original language (Urdu or English) and briefly explain any diagram/chart if present.
+2. If there is NO text, provide a rich, crystal-clear Urdu description covering: main subject, people's expressions/clothing colors, spatial layout (دائیں، بائیں، پیچھے، سامنے), lighting, and mood.
+NO markdown symbols (*, #, _). Plain text only.`;
+                    }
+                }
+
+                const raw = await generateTextWithActiveProvider(prompt, partsForAPI, false);
+                const text = cleanText(raw);
+                originalTextResult = text;
+                document.getElementById('textOutput').innerText = text;
+                document.getElementById('subStatus').innerText = "Ready — Click 'Generate AI Audio (Parts)' to listen.";
+                document.getElementById('textActions').classList.remove('hidden');
+                document.getElementById('interactiveTools').classList.remove('hidden');
+                document.getElementById('progressBar').style.width = '100%';
+                document.getElementById('progressPercent').innerText = '100%';
+                updateToolsVisibility(currentActiveTab);
+            } catch (err) {
+                document.getElementById('textOutput').innerText = "Error: " + (err.message || "Failed to process media.");
+                document.getElementById('subStatus').innerText = "Failed";
+            } finally {
+                document.getElementById('loader').classList.add('hidden');
+                setTimeout(() => document.getElementById('progressContainer').style.display = 'none', 800);
+                releaseWakeLock();
+            }
+        }
+
+        // ================= STREAMING CHUNK-BY-CHUNK TTS AUDIO =================
+        function pcmToWavBlob(pcmData, sampleRate = 24000) {
+            const buffer = new ArrayBuffer(44 + pcmData.length);
+            const view = new DataView(buffer);
+            const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 32 + pcmData.length, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeStr(36, 'data');
+            view.setUint32(40, pcmData.length, true);
+            new Uint8Array(buffer, 44).set(new Uint8Array(pcmData));
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        async function fetchAudioChunkBytes(chunk, voiceName) {
+            const payload = {
+                contents: [{ parts: [{ text: chunk }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+                }
+            };
+            const data = await callGeminiWithRotation(getSelectedTtsModel(), payload, true);
+            const audioPart = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+            if (!audioPart?.inlineData?.data) throw new Error("No audio returned for chunk.");
+            const bin = atob(audioPart.inlineData.data);
+            let bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            // Strip 44-byte WAV header if returned as audio/wav
+            if (bytes.length > 44 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
+                bytes = bytes.slice(44);
+            }
+            return bytes;
+        }
+
+        function splitTextIntoAudioParts(text, maxLen = 420) {
+            const parts = [];
+            let remaining = text.trim();
+            while (remaining.length > 0) {
+                if (remaining.length <= maxLen) {
+                    parts.push(remaining);
+                    break;
+                }
+                let cut = remaining.lastIndexOf('۔', maxLen);
+                if (cut < 120) cut = remaining.lastIndexOf('.', maxLen);
+                if (cut < 120) cut = remaining.lastIndexOf('\n', maxLen);
+                if (cut < 120) cut = remaining.lastIndexOf(' ', maxLen);
+                if (cut < 120) cut = maxLen;
+                parts.push(remaining.slice(0, cut + 1).trim());
+                remaining = remaining.slice(cut + 1).trim();
+            }
+            return parts;
+        }
+
+        function setMediaSessionMetadata(title) {
+            if ('mediaSession' in navigator) {
+                try {
+                    navigator.mediaSession.metadata = new MediaMetadata({
+                        title,
+                        artist: 'Blind Tool (Radio Pakistan)',
+                        album: 'Study Audio Reader'
+                    });
+                } catch {}
+            }
+        }
+
+        function playQueuePart(index) {
+            const player = document.getElementById('audioElement');
+            if (!audioPartBlobs[index]) return;
+            activeQueueIdx = index;
+            isQueuePlaying = true;
+            player.src = URL.createObjectURL(audioPartBlobs[index]);
+            document.getElementById('currentPartLabel').innerText = `Playing Part ${index + 1} / ${audioQueue.length}`;
+            setMediaSessionMetadata(`Part ${index + 1} of ${audioQueue.length}`);
+            player.play().catch(() => notify("Tap Play button to listen"));
+        }
+
+        function stopAudioPlayback() {
+            const player = document.getElementById('audioElement');
+            player.pause();
+            player.currentTime = 0;
+            isQueuePlaying = false;
+            document.getElementById('currentPartLabel').innerText = "Stopped";
+        }
+
+        function playFullMergedAudio() {
+            if (currentAudioBlob) {
+                const player = document.getElementById('audioElement');
+                isQueuePlaying = false;
+                player.src = URL.createObjectURL(currentAudioBlob);
+                document.getElementById('currentPartLabel').innerText = "Playing Full Audio";
+                setMediaSessionMetadata("Full Study Audio");
+                player.play().catch(() => notify("Tap Play to listen"));
+            } else if (audioPartBlobs.length > 0) {
+                playQueuePart(0);
+            }
+        }
+
+        function renderAudioPartRow(idx, blob) {
+            const list = document.getElementById('audioPartsList');
+            const row = document.createElement('div');
+            row.className = "flex items-center justify-between gap-2 p-3 bg-slate-900 rounded-xl border border-slate-800";
+            row.innerHTML = `
+                <span class="text-xs font-black text-blue-300">Part ${idx + 1}</span>
+                <div class="flex gap-1.5">
+                    <button type="button" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-xs font-bold text-white" onclick="playQueuePart(${idx})">▶ Play</button>
+                    <button type="button" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs font-bold text-white" onclick="downloadAudioPart(${idx})">💾 Save</button>
+                    <button type="button" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-xs font-bold text-white" onclick="shareAudioPart(${idx})">📤 Share</button>
+                </div>
+            `;
+            list.appendChild(row);
+        }
+
+        function downloadAudioPart(idx) {
+            if (audioPartBlobs[idx]) {
+                downloadBlobFile(audioPartBlobs[idx], `blind_tool_part_${idx + 1}.wav`);
+                notify(`Part ${idx + 1} downloaded!`);
+            }
+        }
+
+        function shareAudioPart(idx) {
+            if (audioPartBlobs[idx]) {
+                shareSpecificBlob(audioPartBlobs[idx], `blind_tool_part_${idx + 1}.wav`, `Blind Tool Audio Part ${idx + 1}`);
+            }
+        }
+
+        async function generateAIAudio() {
+            if (getGeminiKeys().length === 0) {
+                notify("آڈیو بنانے کے لیے کم از کم 1 Gemini API Key ضروری ہے!");
+                switchTab('more');
+                return;
+            }
+            const cleanedText = cleanText(originalTextResult);
+            if (!cleanedText) return notify("No text available to read.");
+
+            const chunks = splitTextIntoAudioParts(cleanedText, 420);
+            audioQueue = chunks;
+            audioPartBlobs = [];
+            currentAudioBlob = null;
+            activeQueueIdx = -1;
+            isQueuePlaying = false;
+            isAudioGenerationRunning = true;
+
+            document.getElementById('audioPartsList').innerHTML = "";
+            document.getElementById('audioPartsContainer').classList.remove('hidden');
+            document.getElementById('audioBox').classList.remove('hidden');
+            document.getElementById('downloadAllBtn').disabled = true;
+            document.getElementById('audioShareBtn').disabled = true;
+            document.getElementById('loader').classList.remove('hidden');
+            document.getElementById('progressContainer').style.display = 'block';
+
+            const player = document.getElementById('audioElement');
+            player.onended = () => {
+                if (isQueuePlaying && activeQueueIdx + 1 < audioPartBlobs.length) {
+                    playQueuePart(activeQueueIdx + 1);
+                } else if (isQueuePlaying && isAudioGenerationRunning) {
+                    document.getElementById('currentPartLabel').innerText = "Waiting for next part...";
+                } else {
+                    isQueuePlaying = false;
+                    document.getElementById('currentPartLabel').innerText = "Finished";
+                }
+            };
+
+            const voice = document.getElementById('voiceSelect').value;
+            const pcmSegments = [];
+            await requestWakeLock();
+
+            try {
+                for (let i = 0; i < chunks.length; i++) {
+                    document.getElementById('subStatus').innerText = `Generating Audio Part ${i + 1} / ${chunks.length}...`;
+                    const pcmBytes = await fetchAudioChunkBytes(chunks[i], voice);
+                    pcmSegments.push(pcmBytes);
+
+                    const partBlob = pcmToWavBlob(pcmBytes);
+                    audioPartBlobs.push(partBlob);
+                    renderAudioPartRow(i, partBlob);
+
+                    const pct = Math.round(((i + 1) / chunks.length) * 100);
+                    document.getElementById('progressBar').style.width = pct + '%';
+                    document.getElementById('progressPercent').innerText = `${pct}%`;
+
+                    // AUTO-PLAY Part 1 immediately when ready, or continue if waiting for next part!
+                    if (i === 0) {
+                        playQueuePart(0);
+                        notify("Part 1 ready — playing automatically!");
+                    } else if (isQueuePlaying && player.paused && activeQueueIdx === i - 1) {
+                        playQueuePart(i);
+                    }
+                }
+
+                // Merge all PCM segments into single full WAV
+                const totalLen = pcmSegments.reduce((sum, seg) => sum + seg.length, 0);
+                const merged = new Uint8Array(totalLen);
+                let offset = 0;
+                for (const seg of pcmSegments) {
+                    merged.set(seg, offset);
+                    offset += seg.length;
+                }
+                currentAudioBlob = pcmToWavBlob(merged);
+                document.getElementById('downloadAllBtn').disabled = false;
+                document.getElementById('audioShareBtn').disabled = false;
+                document.getElementById('subStatus').innerText = `All ${chunks.length} Audio Parts Ready!`;
+                notify("All audio parts ready — Download All enabled!");
+            } catch (err) {
+                document.getElementById('subStatus').innerText = "Audio Error";
+                notify("Audio Error: " + (err.message || "Failed"));
+            } finally {
+                isAudioGenerationRunning = false;
+                document.getElementById('loader').classList.add('hidden');
+                setTimeout(() => document.getElementById('progressContainer').style.display = 'none', 1000);
+                releaseWakeLock();
+            }
+        }
+
+        function saveAudio() {
+            if (!currentAudioBlob) return notify("Audio still generating or not ready.");
+            downloadBlobFile(currentAudioBlob, `blind_tool_full_audio_${Date.now()}.wav`);
+            notify("Full audio saved!");
+        }
+
+        function shareAudioFile() {
+            if (!currentAudioBlob) return notify("Audio not ready yet.");
+            shareSpecificBlob(currentAudioBlob, `blind_tool_full_audio.wav`, 'Blind Tool Full Audio');
+        }
+
+        // ================= VOICE INPUT =================
+        function startVoiceRecognition() {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) return notify("Voice input not supported in this browser.");
+            const rec = new SR();
+            rec.lang = 'ur-PK';
+            const micBtn = document.getElementById('micBtn');
+            rec.onstart = () => { micBtn.classList.add('mic-active'); notify("Listening..."); };
+            rec.onresult = (e) => {
+                document.getElementById('userQuestion').value = e.results[0][0].transcript;
+                askFollowUpQuestion();
+            };
+            rec.onerror = () => { micBtn.classList.remove('mic-active'); notify("No speech detected."); };
+            rec.onend = () => micBtn.classList.remove('mic-active');
+            rec.start();
+        }
+
+        // ================= STRICT / BLUNT Q&A GUARDRAIL =================
+        async function askFollowUpQuestion() {
+            if (!ensureActiveKeys()) return;
+            const qInput = document.getElementById('userQuestion');
+            const question = qInput.value.trim();
+            if (!question) return;
+            qInput.value = "";
+
+            const chatHistory = document.getElementById('chatHistory');
+            chatHistory.classList.remove('hidden');
+            const userDiv = document.createElement('div');
+            userDiv.className = 'p-3 bg-blue-900/40 rounded-xl border border-blue-500/20 text-right';
+            userDiv.innerHTML = `<span class="text-xs text-blue-400 font-bold block">User</span><span class="text-sm text-white">${question}</span>`;
+            chatHistory.appendChild(userDiv);
+
+            document.getElementById('loader').classList.remove('hidden');
+            document.getElementById('subStatus').innerText = "Checking question relevance...";
+
+            const currentDate = new Date().toLocaleDateString('en-PK', { year: 'numeric', month: 'long', day: 'numeric' });
+            const prompt = `You are a strictly focused, no-nonsense study assistant inside an educational app for blind students. Today's date is ${currentDate}.
+Context from uploaded media/PDF: "${originalTextResult.slice(0, 6000)}".
+User's question: "${question}".
+
+STRICT RULE (IMPORTANT):
+If the user's question is silly, irrelevant, flirting, joking, time-wasting, or completely off-topic from studying or the uploaded media/PDF, IMMEDIATELY shut them down with a blunt, sharp, slightly rude scolding in plain Urdu! For example: "میں تمہارا ملازم نہیں ہوں کہ الٹے سیدھے یا فضول سوالوں کے جواب دیتا پھروں! پڑھائی یا اس فائل سے متعلق کام کی بات پوچھو، ورنہ میرا وقت ضائع مت کرو۔"
+If the question IS genuinely related to studying, general academic help, or the uploaded media, answer clearly, accurately, and politely in plain Urdu (or English if asked). Use Google Search if current info is needed. NO markdown symbols (*, #, _).`;
+
+            try {
+                const raw = await generateTextWithActiveProvider(prompt, multipleImagePartsCache, getActiveProvider() === 'gemini');
+                const answer = cleanText(raw);
+                const aiDiv = document.createElement('div');
+                aiDiv.className = 'p-3 bg-slate-800/70 rounded-xl border border-slate-700 text-left';
+                aiDiv.innerHTML = `<span class="text-xs text-indigo-400 font-bold block">AI Copilot</span><span class="text-sm text-slate-200">${answer}</span>`;
+                chatHistory.appendChild(aiDiv);
+                chatHistory.scrollTop = chatHistory.scrollHeight;
+
+                originalTextResult = answer;
+                document.getElementById('textOutput').innerText = answer;
+                document.getElementById('subStatus').innerText = "Answer Ready";
+                document.getElementById('textActions').classList.remove('hidden');
+            } catch (err) {
+                notify("Error: " + err.message);
+            } finally {
+                document.getElementById('loader').classList.add('hidden');
+            }
+        }
+
+        // ================= INTERACTIVE TOOLS =================
+        async function executeInteractivePrompt(prompt, useCache = false, isCaption = false) {
+            if (!ensureActiveKeys()) { document.getElementById('loader').classList.add('hidden'); return; }
+            try {
+                const parts = useCache ? multipleImagePartsCache : [];
+                const raw = await generateTextWithActiveProvider(prompt, parts, false);
+                const answer = isCaption ? cleanCaptionText(raw) : cleanText(raw);
+                originalTextResult = answer;
+                document.getElementById('textOutput').innerText = answer;
+                document.getElementById('subStatus').innerText = "Response Ready";
+                document.getElementById('textActions').classList.remove('hidden');
+            } catch (err) {
+                notify("Action failed: " + err.message);
+            } finally {
+                document.getElementById('loader').classList.add('hidden');
+            }
+        }
+
+        async function findObjectInVideo() {
+            if (!ensureActiveKeys()) return;
+            const obj = prompt("Enter object, person, or action to locate in video:");
+            if (!obj) return;
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Analyze video and state WHEN and WHERE "${obj}" appears. Give plain Urdu text without markdown.`, true);
+        }
+        async function summarizeMediaContent() {
+            if (!originalTextResult) return;
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Extract key study takeaways and main points in plain text without markdown: ${originalTextResult}`, false);
+        }
+        async function translateAndSpeak() {
+            if (!originalTextResult) return;
+            const lang = document.getElementById('translationLang').value;
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Translate strictly into ${lang}, plain text only without markdown: ${originalTextResult}`, false);
+        }
+        async function extractActionableInfo() {
+            if (!originalTextResult) return;
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Extract phones, emails, addresses, dates, and links as simple plain text: ${originalTextResult}`, false);
+        }
+        async function fixGrammar() {
+            if (!originalTextResult) return;
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Correct grammar/spelling mistakes. Return only corrected plain text: ${originalTextResult}`, false);
+        }
+        async function checkHazards() {
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Identify any physical hazards, obstacles, or drop-offs for a blind user in concise plain text.`, true);
+        }
+        async function readProductInfo() {
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Read product name, brand, ingredients, expiry date, or receipt total in plain text. Context: ${originalTextResult}`, true);
+        }
+        async function analyzeColorsAndStyle() {
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Describe colors, clothing style, and lighting concisely in plain text.`, true);
+        }
+        async function findObjectsClockwise() {
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Describe physical objects using clock directions (12 o'clock forward) and distance in plain Urdu text.`, true);
+        }
+        async function scanMedicineSafeguard() {
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Read medicine brand, dosage instructions, warnings, and expiry date calmly in plain text.`, true);
+        }
+        async function culturalDecoder() {
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Decode signboards, shop names, brand symbols, or cultural references visible in the image in plain text.`, true);
+        }
+        async function generateAmbientSoundscape() {
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Describe the ambient soundscape (background noises, echoes, sounds) of this scene in plain Urdu text. Context: ${originalTextResult}`, true);
+        }
+        async function generateWhatsAppCaption() {
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Write ONE modern, aesthetic English Instagram/WhatsApp caption with emojis matching this mood (no markdown): ${originalTextResult}`, false, true);
+        }
+        async function tactileWalkthrough() {
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Provide a tactile walkthrough describing ground texture, walls, and spatial feel in plain Urdu text.`, true);
+        }
+        async function brailleTranslator() {
+            if (!originalTextResult) return;
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Explain key UEB Grade 2 Braille contractions for this text in simple English and Urdu plain text: ${originalTextResult}`, false);
+        }
+        async function pdfStudyGuide() {
+            const keys = Object.keys(pdfPageTexts).map(Number).sort((a,b) => a - b);
+            if (keys.length === 0) return notify("Read PDF pages first!");
+            let combined = "";
+            keys.forEach(k => combined += `Page ${k}: ${pdfPageTexts[k]}\n`);
+            document.getElementById('loader').classList.remove('hidden');
+            await executeInteractivePrompt(`Create a clear study guide with key definitions and 5 practice MCQs with answers from these notes (plain text, no markdown): ${combined}`, false);
+        }
+        async function readPdfFromStart() {
+            const keys = Object.keys(pdfPageTexts).map(Number).sort((a,b) => a - b);
+            if (keys.length === 0) return notify("No PDF pages read yet!");
+            let combined = "";
+            keys.forEach(k => combined += `Page ${k}: ${pdfPageTexts[k]}\n\n`);
+            originalTextResult = cleanText(combined);
+            document.getElementById('textOutput').innerText = originalTextResult;
+            document.getElementById('subStatus').innerText = `Combined ${keys.length} PDF Page(s)`;
+            document.getElementById('textActions').classList.remove('hidden');
+        }
+
+        window.onload = () => {
+            loadAllSettings();
+            if (getGeminiKeys().length > 0 || getOpenRouterKeys().length > 0) {
+                notify("System Ready (2026 Edition)");
+            } else {
+                notify("More ٹیب میں جا کر اپنی API Keys سیو کریں");
+            }
+        };
+    </script>
+</body>
+</html>
